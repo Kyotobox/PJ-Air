@@ -1,0 +1,80 @@
+version: "3.4.0"
+governance_spec: "G-SPEC-7"
+topology: "FEDERATED_TRIPARTITE"
+
+nodes:
+  conext_core:
+    axis: "Platform"
+    bunker_type: "kernel"
+    jurisdiction:
+      - "/home/opc/code/conext_core"
+      - "/opt/logix-bundle"
+  Smart:
+    axis: "Strategy"
+    bunker_type: "hub"
+    jurisdiction:
+      - "/home/opc/code/Smart"
+  Automa:
+    axis: "Operations"
+    bunker_type: "control_plane"
+    jurisdiction:
+      - "/home/opc/code/automa"
+      - "/opt/automa"
+      - "/tmp/workers"
+
+jurisdictions:
+  - prefix: "/home/opc/code/automa/tools/"
+    owner: "Automa"
+    class: "SOURCE"
+    expected_dirty: false
+    severity: "HIGH"
+
+  - prefix: "/home/opc/code/automa/presets/"
+    owner: "PO"
+    class: "GENERATED"
+    generator: "tools/harvest_po_patterns_hook.sh"
+    expected_dirty: true
+    baseline: "content-addressed"
+
+  - prefix: "/home/opc/code/automa/references/playbooks/"
+    owner: "PO"
+    class: "GENERATED"
+    generator: "tools/harvest_po_patterns_hook.sh"
+    expected_dirty: true
+    baseline: "content-addressed"
+
+  - prefix: "/opt/automa/worktrees/"
+    owner: "Automa"
+    class: "EPHEMERAL"
+    ttl_hours: 24
+    pruner: "tools/worktree_pruner.py"
+
+  - prefix: "/tmp/workers/"
+    owner: "Automa"
+    class: "EPHEMERAL"
+    ttl_hours: 24
+    pruner: "tools/worktree_pruner.py"
+
+  - prefix: "/opt/automa/dropzone/storage/"
+    owner: "Automa"
+    class: "STORAGE"
+    ttl_field: "expires_at"
+    reaper: "services/dropzone_reaper.py"
+
+vocabulary:
+  allowed_task_types:
+    - "PURGE"
+    - "PATCH"
+    - "AUDIT"
+    - "SYNC"
+    - "HARVEST"
+    - "MIGRATE"
+    - "FEATURE"
+    - "HOTFIX"
+
+invariants:
+  I1: "manifest_digest_unique_and_signed"
+  I2: "sprint_grammar_qualified_single_writer"
+  I3: "cryptographic_envelope_on_fleet_bus"
+  I4: "single_writer_per_domain"
+  I5: "mandatory_physical_preconditions_on_audit_directives"

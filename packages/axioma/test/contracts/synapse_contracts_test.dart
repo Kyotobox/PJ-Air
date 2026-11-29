@@ -431,4 +431,146 @@ void main() {
       );
     },
   );
+
+  group(
+    'Synapse Cross-Node Boundary Exceptions — Happy & Sad Paths (§4, §6, §39, §60.7)',
+    () {
+      test(
+        'Happy Path 1: SchemaDriftException preserva metadata y exitCode 56',
+        () {
+          final SchemaDriftException ex = SchemaDriftException(
+            'Columna trace_id ausente en snapshot WAL',
+            nodeId: 'levita',
+            tableOrChannel: 'inference_queue',
+            expectedSchema: 'v5.7.0',
+            actualSchema: 'v5.5.0',
+            context: const <String, dynamic>{'transport': 'WAL'},
+          );
+
+          expect(ex, isA<CrossNodeException>());
+          expect(ex.nodeId, equals('levita'));
+          expect(ex.exitCode, equals(56));
+          expect(ex.tableOrChannel, equals('inference_queue'));
+          expect(ex.context['transport'], equals('WAL'));
+          expect(ex.toString(), contains('SchemaDriftException'));
+
+          expect(() => throw ex, throwsA(isA<SchemaDriftException>()));
+        },
+      );
+
+      test(
+        'Happy Path 2: PayloadTypeMismatchException preserva metadata y exitCode 57',
+        () {
+          final PayloadTypeMismatchException ex = PayloadTypeMismatchException(
+            'El campo margin_pct llegó como String desde Python',
+            nodeId: 'bluemarket',
+            fieldName: 'margin_pct',
+            expectedType: 'double',
+            actualType: 'String',
+          );
+
+          expect(ex, isA<CrossNodeException>());
+          expect(ex.exitCode, equals(57));
+          expect(ex.fieldName, equals('margin_pct'));
+          expect(ex.toString(), contains('PayloadTypeMismatchException'));
+
+          expect(() => throw ex, throwsA(isA<PayloadTypeMismatchException>()));
+        },
+      );
+
+      test(
+        'Happy Path 3: NodeRecoveryException preserva walPath, recoverable y exitCode 74',
+        () {
+          final NodeRecoveryException ex = NodeRecoveryException(
+            'WAL corrupto tras fallo de energía',
+            nodeId: 'echo',
+            walPath: 'vault/runtime/echo_buffer.db-wal',
+            recoverable: true,
+          );
+
+          expect(ex, isA<CrossNodeException>());
+          expect(ex.exitCode, equals(74));
+          expect(ex.recoverable, isTrue);
+          expect(ex.walPath, equals('vault/runtime/echo_buffer.db-wal'));
+          expect(ex.toString(), contains('NodeRecoveryException'));
+
+          expect(() => throw ex, throwsA(isA<NodeRecoveryException>()));
+        },
+      );
+
+      test(
+        'Sad Path 1 (§6): SchemaDriftException con tableOrChannel o esquemas vacíos lanza FormatException',
+        () {
+          expect(
+            () => SchemaDriftException(
+              'drift',
+              nodeId: 'studio',
+              tableOrChannel: '   ',
+              expectedSchema: 'v2',
+              actualSchema: 'v1',
+            ),
+            throwsA(isA<FormatException>()),
+          );
+          expect(
+            () => SchemaDriftException(
+              'drift',
+              nodeId: 'studio',
+              tableOrChannel: 'orders',
+              expectedSchema: '',
+              actualSchema: 'v1',
+            ),
+            throwsA(isA<FormatException>()),
+          );
+        },
+      );
+
+      test(
+        'Sad Path 2 (§6): PayloadTypeMismatchException con fieldName o tipos vacíos lanza FormatException',
+        () {
+          expect(
+            () => PayloadTypeMismatchException(
+              'mismatch',
+              nodeId: 'bluemarket',
+              fieldName: '',
+              expectedType: 'int',
+              actualType: 'String',
+            ),
+            throwsA(isA<FormatException>()),
+          );
+          expect(
+            () => PayloadTypeMismatchException(
+              'mismatch',
+              nodeId: 'bluemarket',
+              fieldName: 'price',
+              expectedType: '  ',
+              actualType: 'String',
+            ),
+            throwsA(isA<FormatException>()),
+          );
+        },
+      );
+
+      test(
+        'Sad Path 3 (§6): NodeRecoveryException con walPath o message vacío lanza FormatException',
+        () {
+          expect(
+            () => NodeRecoveryException(
+              'fallo WAL',
+              nodeId: 'echo',
+              walPath: ' ',
+            ),
+            throwsA(isA<FormatException>()),
+          );
+          expect(
+            () => NodeRecoveryException(
+              '',
+              nodeId: 'echo',
+              walPath: 'echo.db-wal',
+            ),
+            throwsA(isA<FormatException>()),
+          );
+        },
+      );
+    },
+  );
 }

@@ -7,6 +7,7 @@ library;
 export 'src/contracts/context_passport.dart';
 export 'src/contracts/synapse_bridge.dart';
 export 'src/dtos/synapse_task_payload.dart';
+export 'src/protocol/cross_node_exceptions.dart';
 export 'src/synapse/catalog_sanitizer_bridge.dart';
 export 'src/synapse/queue_adapter_port.dart';
 export 'src/synapse/queue_bridge.dart';

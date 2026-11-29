@@ -226,6 +226,7 @@ export 'src/governance/rules_budget_validator.dart';
 
 // Fleet Mechanical Vaccine Models & Deterministic AST Scanner (Sprint N172, §4, §6, §39, §58, §60.7)
 export 'src/governance/satellite_vaccine_models.dart';
+export 'src/governance/fleet_sanitizer_models.dart';
 
 // Transcript Integrity Gate & Atomic Quarantine (Sprint N173, §4, §6, §39, §60.7)
 export 'src/governance/transcript_integrity_gate.dart';
@@ -238,3 +239,32 @@ export 'src/governance/odometer_exceptions.dart';
 export 'src/governance/token_telemetry_extractor.dart';
 export 'src/governance/model_capability_profile.dart';
 export 'src/governance/mccv_v3_calculator.dart';
+
+// Kernel Version Guard & Monotonic Governance (Sprint N184, §6, §39, §48, §58)
+export 'src/governance/kernel_version_guard.dart';
+export 'src/governance/sprint_promotion_engine.dart';
+export 'src/models/daemon_manifest.dart';
+export 'src/models/daemon_composite_state.dart';
+export 'src/models/fleet_alert_event.dart';
+export 'src/models/bunker_profile_v2.dart';
+export 'src/models/bunker_profile_legacy_adapter.dart';
+
+// Ubiquitous Multi-Dropzone Fleet Router (Sprint N185, §6, §39, §48, §60.8)
+export 'src/portal/fleet_dropzone_router.dart';
+
+// Windows On-Demand Rclone Guardian & HotSwap (Sprint N186, §6, §12.b, §39, §45)
+export 'src/sync/sync_exceptions.dart';
+export 'src/sync/sync_progress.dart';
+export 'src/sync/rclone_invoker.dart';
+export 'src/sync/credential_guard.dart';
+export 'src/sync/sync_pre_validator.dart';
+export 'src/sync/snapshot_integrity_verifier.dart';
+export 'src/sync/staging_snapshot_writer.dart';
+export 'src/sync/wal_checkpoint_coordinator.dart';
+export 'src/sync/sqlite_hotswap_controller.dart';
+export 'src/sync/sync_state_machine.dart';
+
+// JCS RFC 8785 Canonical Serialization & Tripartite Governance Handshake (Sprint G235, §1, §4, §6, §39, §48)
+export 'src/crypto/canonical_jcs.dart';
+export 'src/governance/fleet_manifest_models.dart';
+export 'src/governance/governance_manifest_service.dart';

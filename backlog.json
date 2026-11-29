@@ -1,7 +1,7 @@
 {
   "project": "pj-air",
-  "version": "5.6.0",
-  "kernel_version": "5.7.0",
+  "version": "5.7.3",
+  "kernel_version": "5.7.3",
   "status": "IN_PROGRESS",
   "current_sprint": "S102",
   "current_task": "TASK-102-01",
@@ -103,7 +103,7 @@
         {
           "id": "TASK-102-02",
           "title": "Auditoría Global: Apertura de lectura en middleware y sidebar (/admin/*, /produccion, /delivery) con interfaz Read-Only SoD",
-          "status": "TODO",
+          "status": "DONE",
           "type": "FRONTEND/UX-PERMISSIONS",
           "predicted_files": [
             "frontend/middleware.ts",

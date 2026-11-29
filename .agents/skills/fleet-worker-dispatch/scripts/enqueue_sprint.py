@@ -98,8 +98,8 @@ def fetch_episodic_memory_snippet(
         if not cur.fetchone():
             return None
 
-        title = task.get("title", "")
-        desc = task.get("desc", task.get("description", ""))
+        title = task.get("title") or task.get("name") or task.get("label") or ""
+        desc = task.get("desc") or task.get("description") or task.get("name") or ""
         raw_words = re.findall(r"[a-zA-Z0-9_\-\.]{3,}", f"{title} {desc}")
         stop_words = {
             "task", "para", "como", "con", "del", "las", "los", "una", "uno",
@@ -182,8 +182,8 @@ def build_task_prompt(
 ) -> str:
     """Construye un prompt de alta precisión e inmunizado contra alucinaciones con memoria episódica JIT (§4, §6, §12.b, §45, §48, §52)."""
     task_id = task.get("id", "TASK-UNKNOWN")
-    title = task.get("title", "")
-    desc = task.get("desc", task.get("description", ""))
+    title = task.get("title") or task.get("name") or task.get("label") or ""
+    desc = task.get("desc") or task.get("description") or task.get("name") or ""
     predicted_files = task.get("predicted_files", task.get("allowed_files", []))
     files_str = "\n".join(f"- {f}" for f in predicted_files) if predicted_files else "- Según especificación técnica"
 
@@ -206,14 +206,15 @@ Debes implementar de forma atómica y completa la tarea:
 1. Cero datos o dobles simulados en producción ni dominio (§4). Pruebas físicas con SQLite o repositorios reales.
 2. Sad path mandatorio (§6): al menos una aserción negativa real (throwsA o excepción esperada).
 3. Paridad multi-OS: usar PlatformGuard o contextos agnósticos.
-4. Al pasar los tests con exit code 0, ejecutar commit atómico inmediato (§48).
+4. Cero halagos o relleno en reportes (§61.2, §63): lenguaje técnico directo; señalar fallos o inconsistencias en disco sin complacencia.
+5. Al pasar los tests con exit code 0, ejecutar commit atómico inmediato (§48).
 """
 
 
 def is_live_harvest_task(task: dict) -> tuple[bool, str]:
     """Detecta si una tarea implica ejecución de recolección/harvest/crawling masivo en vivo (§57)."""
-    title = task.get("title", "")
-    desc = task.get("desc", task.get("description", ""))
+    title = task.get("title") or task.get("name") or task.get("label") or ""
+    desc = task.get("desc") or task.get("description") or task.get("name") or ""
     full_text = f"{title} {desc}".lower()
 
     exec_patterns = [
@@ -252,8 +253,8 @@ def is_interactive_lifecycle_task(task: dict) -> tuple[bool, str]:
     Workers efímeros de Automa corriendo en Docker o Git worktrees aislados no deben
     tocar session.relay, handover_halt.lock ni el odómetro del hilo activo del PO.
     """
-    title = task.get("title", "")
-    desc = task.get("desc", task.get("description", ""))
+    title = task.get("title") or task.get("name") or task.get("label") or ""
+    desc = task.get("desc") or task.get("description") or task.get("name") or ""
     full_text = f"{title} {desc}".lower()
 
     # 1. Comprobación por archivos predichos o permitidos

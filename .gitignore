@@ -56,13 +56,11 @@ scratch/
 *.db
 .tmp.driveupload/
 .meta/prompts/
-node_modules/
-
-# Node modules exclusion
-**/node_modules/
-node_modules/
-.env
-.env.*
 
 # Fleet Runtime & Tooling Guards (§58)
 vault/logs/
+
+node_modules/
+backend/node_modules/
+.env
+dropzone/
