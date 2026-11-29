@@ -9,7 +9,13 @@ import {
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-import { RegisterForm, parseAddressDetails } from '@/components/auth/RegisterForm';
+import { 
+    RegisterForm, 
+    parseAddressDetails, 
+    validateWholesaleBusinessType, 
+    validateWholesaleOwnerNames, 
+    validateWholesaleRegistrationConsents 
+} from '@/components/auth/RegisterForm';
 import { useLanguage } from '@/context/LanguageContext';
 import LanguageSwitcher from '@/components/ui/LanguageSwitcher';
 import { trackMetaEvent } from '@/components/analytics/MetaPixel';
@@ -46,6 +52,8 @@ export default function RegisterPage() {
         delivery_notes: '',
         legal_business_name: '',
         dba: '',
+        business_type: '',
+        owner_names: '',
         ein: '',
         business_address: '',
         address_lat: null as number | null,
@@ -60,6 +68,7 @@ export default function RegisterPage() {
         terms_consent_1: false,
         terms_consent_2: false,
         terms_consent_3: false,
+        terms_consent_4: false,
         signature_text: '',
     });
 
@@ -82,6 +91,20 @@ export default function RegisterPage() {
             return;
         }
 
+        try {
+            validateWholesaleBusinessType(formData.business_type);
+        } catch {
+            setError(locale === 'en' ? 'Business entity type is required' : 'El tipo de entidad comercial es obligatorio');
+            return;
+        }
+
+        try {
+            validateWholesaleOwnerNames(formData.owner_names);
+        } catch {
+            setError(locale === 'en' ? 'Owner(s) full name(s) are required' : 'Los nombres de los propietarios son obligatorios');
+            return;
+        }
+
         if (!formData.business_address || !formData.business_address.trim()) {
             setError(locale === 'en' ? 'Commercial address is required' : 'La dirección comercial es obligatoria');
             return;
@@ -97,8 +120,15 @@ export default function RegisterPage() {
             return;
         }
 
-        if (!formData.terms_consent_1 || !formData.terms_consent_2 || !formData.terms_consent_3) {
-            setError(locale === 'en' ? 'You must accept all 3 mandatory consent checkboxes' : 'Debes marcar las 3 casillas de consentimiento obligatorio');
+        try {
+            validateWholesaleRegistrationConsents({
+                terms_consent_1: formData.terms_consent_1,
+                terms_consent_2: formData.terms_consent_2,
+                terms_consent_3: formData.terms_consent_3,
+                terms_consent_4: formData.terms_consent_4,
+            });
+        } catch {
+            setError(locale === 'en' ? 'You must accept all 4 mandatory consent checkboxes' : 'Debes marcar las 4 casillas de consentimiento obligatorio');
             return;
         }
 
@@ -153,6 +183,8 @@ export default function RegisterPage() {
                 tax_id: normalizedTaxId || undefined,
                 st120_declared: Boolean(formData.st120_declared),
                 legal_business_name: formData.legal_business_name.trim(),
+                business_type: formData.business_type.trim(),
+                owner_names: formData.owner_names.trim(),
                 dba: formData.dba ? formData.dba.trim() : undefined,
                 ein: normalizedTaxId,
                 business_address: formData.business_address.trim(),
@@ -174,7 +206,17 @@ export default function RegisterPage() {
                 signer_phone: formData.signer_phone.trim(),
                 signer_email: formData.signer_email.trim(),
                 signature_text: formData.signature_text.trim(),
-                terms_version: 'v2026.10.29',
+                terms_consent_1: Boolean(formData.terms_consent_1),
+                terms_consent_2: Boolean(formData.terms_consent_2),
+                terms_consent_3: Boolean(formData.terms_consent_3),
+                terms_consent_4: Boolean(formData.terms_consent_4),
+                consents: {
+                    terms_consent_1: Boolean(formData.terms_consent_1),
+                    terms_consent_2: Boolean(formData.terms_consent_2),
+                    terms_consent_3: Boolean(formData.terms_consent_3),
+                    terms_consent_4: Boolean(formData.terms_consent_4),
+                },
+                terms_version: 'v2026.11.30',
                 accepted_at: new Date().toISOString(),
                 check_enabled: false,
                 ...(getStoredUtm()?.utm_source ? { utm_source: getStoredUtm()?.utm_source } : {}),

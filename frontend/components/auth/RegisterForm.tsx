@@ -146,6 +146,46 @@ export function parseAddressDetails(rawAddress: string): ParsedAddressDetails {
     };
 }
 
+// TASK-103-03: Entidades comerciales permitidas y validadores de registro mayorista B2B
+export const ALLOWED_BUSINESS_TYPES = [
+    'Corporation',
+    'LLC',
+    'Sole proprietor',
+    'Not a registered business',
+] as const;
+
+export type BusinessType = typeof ALLOWED_BUSINESS_TYPES[number];
+
+export function validateWholesaleBusinessType(businessType?: string | null): boolean {
+    if (!businessType || typeof businessType !== 'string' || !businessType.trim()) {
+        throw new Error('Business entity type is required');
+    }
+    const trimmed = businessType.trim();
+    if (!ALLOWED_BUSINESS_TYPES.includes(trimmed as any)) {
+        throw new Error(`Invalid business type: must be one of ${ALLOWED_BUSINESS_TYPES.join(', ')}`);
+    }
+    return true;
+}
+
+export function validateWholesaleOwnerNames(ownerNames?: string | null): boolean {
+    if (!ownerNames || typeof ownerNames !== 'string' || !ownerNames.trim()) {
+        throw new Error('Owner names are required');
+    }
+    return true;
+}
+
+export function validateWholesaleRegistrationConsents(consents: {
+    terms_consent_1?: boolean;
+    terms_consent_2?: boolean;
+    terms_consent_3?: boolean;
+    terms_consent_4?: boolean;
+}): boolean {
+    if (!consents?.terms_consent_1 || !consents?.terms_consent_2 || !consents?.terms_consent_3 || !consents?.terms_consent_4) {
+        throw new Error('All 4 mandatory legal consent checkboxes must be accepted');
+    }
+    return true;
+}
+
 export async function passiveGeocodeOrFallback(
     addressQuery: string,
     geocoder?: {
@@ -429,7 +469,8 @@ export const RegisterForm = ({
     const isAllConsentChecked = Boolean(
         formData.terms_consent_1 && 
         formData.terms_consent_2 && 
-        formData.terms_consent_3
+        formData.terms_consent_3 && 
+        formData.terms_consent_4
     );
 
     const hasSignature = Boolean(
@@ -604,6 +645,42 @@ export const RegisterForm = ({
                             className="premium-input text-xs"
                             value={formData.company_name}
                             onChange={(e) => setFormData({ ...formData, company_name: e.target.value })}
+                        />
+                    </div>
+
+                    {/* TASK-103-03: business_type selector */}
+                    <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">
+                            {locale === 'en' ? 'Business Entity Type *' : 'Tipo de Entidad Comercial *'}
+                        </label>
+                        <select
+                            required
+                            className="premium-input text-xs bg-background"
+                            value={formData.business_type || ''}
+                            onChange={(e) => setFormData({ ...formData, business_type: e.target.value })}
+                        >
+                            <option value="" disabled>
+                                {locale === 'en' ? 'Select business entity type...' : 'Selecciona el tipo de entidad...'}
+                            </option>
+                            <option value="Corporation">Corporation</option>
+                            <option value="LLC">LLC</option>
+                            <option value="Sole proprietor">Sole proprietor</option>
+                            <option value="Not a registered business">Not a registered business</option>
+                        </select>
+                    </div>
+
+                    {/* TASK-103-03: owner_names input */}
+                    <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">
+                            {locale === 'en' ? 'Owner(s) Full Name(s) *' : 'Nombre(s) de los Propietarios *'}
+                        </label>
+                        <input
+                            required
+                            type="text"
+                            placeholder={locale === 'en' ? 'e.g. John Doe, Jane Smith' : 'Ej: John Doe, Jane Smith'}
+                            className="premium-input text-xs"
+                            value={formData.owner_names || ''}
+                            onChange={(e) => setFormData({ ...formData, owner_names: e.target.value })}
                         />
                     </div>
 
@@ -1239,42 +1316,44 @@ export const RegisterForm = ({
                 {isTermsAccordionOpen && (
                     <div className="p-5 bg-background border border-border/80 rounded-2xl text-[11px] text-muted-foreground space-y-3 leading-relaxed max-h-64 overflow-y-auto animate-fade-in shadow-inner">
                         <h4 className="font-bold text-foreground uppercase tracking-wider text-xs">
-                            Jhoanes Bakery & Coffee Wholesale Agreement (v2026.10.29)
+                            {locale === 'en' 
+                                ? 'Jhoanes Wholesale Commercial Terms and Conditions (v2026.11.30) — Effective: November 30, 2026' 
+                                : 'Términos y Condiciones Comerciales — Jhoanes Wholesale (v2026.11.30) — Fecha de Vigencia: 30 de noviembre de 2026'}
                         </h4>
                         {locale === 'en' ? (
                             <>
                                 <p>
-                                    <b>1. Production Cutoff Policy (36h):</b> All wholesale orders must be confirmed at least 36 hours prior to the scheduled delivery day. Cancellations requested after the production cutoff will incur 100% of the baking and preparation cost.
+                                    <b>1. Scope, Wholesale Operations & Business Entity Representation (Clause 1.7):</b> Jhoanes Wholesale operates as an artisanal bakery production and direct B2B distribution center. Customer warrants and represents that it is a duly organized and validly existing business entity (Corporation, LLC, Sole Proprietorship, or commercial enterprise) registered and in good standing under the laws of its jurisdiction, and all purchases are strictly for commercial, wholesale, or institutional resale and business purposes.
                                 </p>
                                 <p>
-                                    <b>2. Operating Delivery Schedule:</b> Deliveries are conducted Wednesday through Monday. <u>No deliveries are scheduled on Tuesdays</u> under any circumstances due to mandatory facility sanitization and major maintenance.
+                                    <b>2. Production Cutoff Policy & Operating Delivery Schedule:</b> All wholesale orders require approximately 1.5 days advance notice (36 hours). Strict daily cutoff time is 12:00 PM (Noon) Eastern Time. Deliveries run Wednesday through Monday. <u>No deliveries are scheduled on Tuesdays</u> under any circumstances due to mandatory facility sanitation and maintenance.
                                 </p>
                                 <p>
-                                    <b>3. Credit & Payment Terms:</b> Approved commercial credit accounts operate under net 7-day terms. Any delinquent, unliquidated balances accrue a late fee of 1.5% per month (18% per annum) or the maximum legal rate allowed under New York State law.
+                                    <b>3. Delivery Fees & Commercial Credit Terms (Clause 3.2):</b> Delivery fees are designated based on location and route assignment. For approved commercial credit terms (Net 7 days or as agreed), invoices are due upon stated terms. Overdue accounts accrue a late fee of 1.5% per month (18% per annum) or the maximum lawful rate, plus collection costs and reasonable attorneys' fees.
                                 </p>
                                 <p>
-                                    <b>4. Stripe Card-on-File Authorization:</b> Customer authorizes Jhoanes Bakery to securely tokenize a debit or credit card via Stripe without initial charge ($0.00 SetupIntent), and grants automatic recurring debit authorization to cover any past-due balance, unpaid invoices, or applicable late fees.
+                                    <b>4. Stripe Card-on-File Authorization & Personal Guaranty (Clause 4.9):</b> Customer authorizes Jhoanes Wholesale to securely tokenize a debit or credit card via Stripe without initial charge ($0.00 SetupIntent), and grants automatic recurring debit authorization for any past-due balance, unpaid invoices, or applicable late fees. For commercial credit and deferred payment, the authorized signer unconditionally and irrevocably guarantees personal payment and performance of all obligations.
                                 </p>
                                 <p>
-                                    <b>5. Binding Electronic Signature (NY ESRA / Federal E-SIGN Act):</b> Both parties agree that adopting the typed legal name and checking electronic boxes constitutes a legally binding digital signature with full evidentiary admissibility pursuant to the New York Electronic Signatures and Records Act (State Technology Law §§ 301-309) and the Federal E-SIGN Act (15 U.S.C. § 7001).
+                                    <b>5. Cancellations, Discrepancy Claims & Binding Electronic Signature:</b> Adjustments or cancellations must be requested prior to the 12:00 PM production cutoff. Claims must be submitted within 6 hours of receipt. Both parties agree that adopting the typed legal name and checking electronic boxes constitutes a legally binding digital signature under the New York Electronic Signatures and Records Act (State Technology Law §§ 301-309) and Federal E-SIGN Act (15 U.S.C. § 7001).
                                 </p>
                             </>
                         ) : (
                             <>
                                 <p>
-                                    <b>1. Política de Corte de Producción (36h):</b> Todo pedido mayorista debe confirmarse con un mínimo de 36 horas de antelación al día de despacho. Las cancelaciones posteriores al corte incurren en el 100% del costo de horneado.
+                                    <b>1. Ámbito, Operación Mayorista y Representación de Entidad Comercial (Cláusula 1.7):</b> Jhoanes Wholesale opera como centro de producción y distribución mayorista B2B. El Cliente declara y garantiza que es una entidad comercial debidamente constituida y vigente (Corporación, LLC, Empresa Unipersonal o negocio comercial) en cumplimiento legal, y que todas las adquisiciones se realizan exclusivamente con fines comerciales, de distribución mayorista o consumo institucional.
                                 </p>
                                 <p>
-                                    <b>2. Calendario Operativo de Entregas:</b> Los despachos se ejecutan de miércoles a lunes. <u>No se realizan entregas los martes</u> bajo ninguna circunstancia debido a mantenimiento mayor y sanitización de plantas.
+                                    <b>2. Política de Corte de Producción y Calendario Operativo:</b> Todo pedido requiere al menos 1.5 días de anticipación (36 horas). Hora límite de corte estricta a las 12:00 p. m. (mediodía) hora del Este. Los despachos se ejecutan de miércoles a lunes. <u>No se realizan entregas los martes</u> bajo ninguna circunstancia debido a mantenimiento mayor y sanitización de plantas.
                                 </p>
                                 <p>
-                                    <b>3. Condiciones de Crédito y Cobro:</b> Las cuentas comerciales bajo modalidad de crédito gozan de un plazo de 7 días naturales. Los saldos vencidos no liquidados generan un interés moratorio del 1.5% mensual (18% anual) o el máximo legal permitido por el Estado de New York.
+                                    <b>3. Tarifas de Entrega y Términos de Crédito Comercial (Cláusula 3.2):</b> Cada cuenta tiene asignada una tarifa de delivery por zona. Para cuentas aprobadas a crédito (Net 7 días o según lo acordado), las facturas son exigibles a su vencimiento. Los saldos en mora devengan recargos del 1.5% mensual (18% anual) o el máximo legal permitido, más costos de cobranza y honorarios legales.
                                 </p>
                                 <p>
-                                    <b>4. Autorización de Tarjeta en Archivo (Stripe Card-on-File):</b> El cliente autoriza a Jhoanes Bakery a tokenizar de forma segura una tarjeta de crédito o débito mediante Stripe sin cobro inicial ($0.00 SetupIntent), y autoriza su débito automático para cubrir cualquier balance vencido o interés por mora no cubierto oportunamente.
+                                    <b>4. Autorización de Tarjeta en Archivo (Stripe) y Garantía Personal (Cláusula 4.9):</b> El cliente autoriza a Jhoanes a tokenizar una tarjeta en Stripe sin cobro inicial ($0.00 SetupIntent) y autoriza débitos automáticos para cubrir balances vencidos o moras. Para crédito comercial y pago diferido, el firmante garantiza de manera incondicional, irrevocable y personal el pago puntual de todas las obligaciones comerciales.
                                 </p>
                                 <p>
-                                    <b>5. Firma Electrónica Vinculante (NY ESRA / E-SIGN Act):</b> Ambas partes acuerdan que la adopción del nombre escrito y la marcación de casillas electrónicas constituye una firma digital vinculante con plena validez legal y admisibilidad probatoria de conformidad con la New York Electronic Signatures and Records Act (State Technology Law §§ 301-309) y el Federal E-SIGN Act (15 U.S.C. § 7001).
+                                    <b>5. Cancelaciones, Reclamos y Firma Electrónica Vinculante:</b> Modificaciones o cancelaciones deben solicitarse antes de las 12:00 p. m. Reclamos deben notificarse dentro de 6 horas de la entrega. Ambas partes acuerdan que la adopción del nombre escrito y marcado de casillas constituye firma digital vinculante bajo la New York Electronic Signatures and Records Act (State Technology Law §§ 301-309) y el Federal E-SIGN Act (15 U.S.C. § 7001).
                                 </p>
                             </>
                         )}
@@ -1282,7 +1361,7 @@ export const RegisterForm = ({
                 )}
             </div>
 
-            {/* SECCIÓN 5: Las 3 Casillas de Consentimiento Obligatorias */}
+            {/* SECCIÓN 5: Las 4 Casillas de Consentimiento Obligatorias */}
             <div className="space-y-3 pt-4 border-t border-border/60">
                 <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">
                     {locale === 'en' ? 'Mandatory Consent & Legal Acknowledgement' : 'Consentimiento Legal Mandatorio'}
@@ -1301,14 +1380,14 @@ export const RegisterForm = ({
                     />
                     <label htmlFor="terms_consent_1" className="text-xs text-foreground/90 font-medium leading-relaxed cursor-pointer select-none">
                         {locale === 'en' ? (
-                            <><b>1.</b> I have read and agree to the <b>Official Commercial Terms and Conditions</b> on behalf of the company.</>
+                            <><b>1.</b> I have read and agree to the <b>Official Commercial Terms and Conditions (v2026.11.30)</b> on behalf of the company.</>
                         ) : (
-                            <><b>1.</b> He leído y acepto los <b>Términos Comerciales Oficiales</b> en nombre y representación de la empresa.</>
+                            <><b>1.</b> He leído y acepto los <b>Términos Comerciales Oficiales (v2026.11.30)</b> en nombre y representación de la empresa.</>
                         )}
                     </label>
                 </div>
 
-                {/* Casilla 2 */}
+                {/* Casilla 2: Confirmación de Entidad Legal Registrada */}
                 <div className={`flex items-start gap-3 p-4 rounded-2xl border transition-all ${
                     formData.terms_consent_2 ? 'bg-primary/5 border-primary/40' : 'bg-muted/30 border-border/70'
                 }`}>
@@ -1321,14 +1400,14 @@ export const RegisterForm = ({
                     />
                     <label htmlFor="terms_consent_2" className="text-xs text-foreground/90 font-medium leading-relaxed cursor-pointer select-none">
                         {locale === 'en' ? (
-                            <><b>2.</b> I authorize Jhoanes Bakery to charge the card on file via Stripe for any outstanding balances, overdue invoices, or late fees (<b>1.5% monthly</b>).</>
+                            <><b>2.</b> I confirm the business named above is legally registered and authorized to operate in its jurisdiction, and all purchases are strictly for commercial wholesale purposes.</>
                         ) : (
-                            <><b>2.</b> Autorizo a Jhoanes a cobrar la tarjeta en archivo por Stripe por montos adeudados, facturas vencidas o moras (<b>1.5% mensual</b>).</>
+                            <><b>2.</b> Confirmo que la entidad comercial nombrada está legalmente registrada y autorizada para operar en su jurisdicción, y que toda compra es con fines comerciales mayoristas.</>
                         )}
                     </label>
                 </div>
 
-                {/* Casilla 3 */}
+                {/* Casilla 3: Autorización de Tarjeta Stripe */}
                 <div className={`flex items-start gap-3 p-4 rounded-2xl border transition-all ${
                     formData.terms_consent_3 ? 'bg-primary/5 border-primary/40' : 'bg-muted/30 border-border/70'
                 }`}>
@@ -1341,9 +1420,29 @@ export const RegisterForm = ({
                     />
                     <label htmlFor="terms_consent_3" className="text-xs text-foreground/90 font-medium leading-relaxed cursor-pointer select-none">
                         {locale === 'en' ? (
-                            <><b>3.</b> I accept electronic notifications and adopt my typed name below as my binding electronic signature under the <b>NY ESRA / Federal E-SIGN Act</b>.</>
+                            <><b>3.</b> I authorize Jhoanes Bakery to charge the card on file via Stripe for any outstanding balances, overdue invoices, or late fees (<b>1.5% monthly</b>).</>
                         ) : (
-                            <><b>3.</b> Acepto notificaciones electrónicas y adopto mi nombre escrito como firma electrónica vinculante bajo la <b>NY ESRA / E-SIGN Act</b>.</>
+                            <><b>3.</b> Autorizo a Jhoanes a cobrar la tarjeta en archivo por Stripe por montos adeudados, facturas vencidas o moras (<b>1.5% mensual</b>).</>
+                        )}
+                    </label>
+                </div>
+
+                {/* Casilla 4: Firma Electrónica Vinculante */}
+                <div className={`flex items-start gap-3 p-4 rounded-2xl border transition-all ${
+                    formData.terms_consent_4 ? 'bg-primary/5 border-primary/40' : 'bg-muted/30 border-border/70'
+                }`}>
+                    <input
+                        id="terms_consent_4"
+                        type="checkbox"
+                        checked={Boolean(formData.terms_consent_4)}
+                        onChange={(e) => setFormData({ ...formData, terms_consent_4: e.target.checked })}
+                        className="mt-1 w-4 h-4 rounded border-border text-primary focus:ring-primary/20 accent-primary cursor-pointer shrink-0"
+                    />
+                    <label htmlFor="terms_consent_4" className="text-xs text-foreground/90 font-medium leading-relaxed cursor-pointer select-none">
+                        {locale === 'en' ? (
+                            <><b>4.</b> I accept electronic notifications and adopt my typed name below as my binding electronic signature under the <b>NY ESRA / Federal E-SIGN Act</b>.</>
+                        ) : (
+                            <><b>4.</b> Acepto notificaciones electrónicas y adopto mi nombre escrito como firma electrónica vinculante bajo la <b>NY ESRA / E-SIGN Act</b>.</>
                         )}
                     </label>
                 </div>
@@ -1402,8 +1501,8 @@ export const RegisterForm = ({
                 {isPhoneValid && (!isAllConsentChecked || !hasSignature) && (
                     <p className="text-[11px] text-center text-slate-500 font-bold mt-2.5 animate-fade-in">
                         {locale === 'en'
-                            ? '⚠ Please mark all 3 consent checkboxes and enter your electronic signature to proceed'
-                            : '⚠ Por favor marca las 3 casillas de consentimiento y escribe tu firma electrónica para continuar'}
+                            ? '⚠ Please mark all 4 consent checkboxes and enter your electronic signature to proceed'
+                            : '⚠ Por favor marca las 4 casillas de consentimiento y escribe tu firma electrónica para continuar'}
                     </p>
                 )}
             </div>

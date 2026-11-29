@@ -4,7 +4,7 @@
   "kernel_version": "5.7.3",
   "status": "IN_PROGRESS",
   "current_sprint": "S103",
-  "current_task": "TASK-103-03",
+  "current_task": "TASK-103-04",
   "technical_debt": [
     {
       "id": "DEBT-01",
@@ -202,7 +202,7 @@
         {
           "id": "TASK-103-03",
           "title": "Formulario de registro mayorista con business_type, owner_names y 4 casillas obligatorias",
-          "status": "TODO",
+          "status": "DONE",
           "type": "FRONTEND/REGISTER",
           "predicted_files": [
             "frontend/components/auth/RegisterForm.tsx",
@@ -296,7 +296,7 @@
       {
         "id": "TASK-103-03",
         "title": "Formulario de registro mayorista con business_type, owner_names y 4 casillas obligatorias",
-        "status": "TODO",
+        "status": "DONE",
         "type": "FRONTEND/REGISTER",
         "predicted_files": [
           "frontend/components/auth/RegisterForm.tsx",
