@@ -1,6 +1,7 @@
 import { Controller, Post, Body, UnauthorizedException, BadRequestException, Patch, UseGuards, Request } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { AuthGuard } from './auth.guard';
+import { AcceptUpdatedTermsDto, SignPersonalGuarantyDto } from './dto/accept-terms.dto';
 
 @Controller(['auth', 'api/auth'])
 export class AuthController {
@@ -77,5 +78,29 @@ export class AuthController {
       throw new BadRequestException('Phone and code are required');
     }
     return this.authService.verifySmsOtp(body);
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('accept-updated-terms')
+  async acceptUpdatedTerms(@Request() req: any, @Body() body: AcceptUpdatedTermsDto) {
+    const userId = req.user?.id || body.userId;
+    if (!userId) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    const ip = req.ip || req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress;
+    const userAgent = req.headers?.['user-agent'];
+    return this.authService.acceptUpdatedTerms(userId, body, ip, userAgent);
+  }
+
+  @UseGuards(AuthGuard)
+  @Post('sign-personal-guaranty')
+  async signPersonalGuaranty(@Request() req: any, @Body() body: SignPersonalGuarantyDto) {
+    const userId = req.user?.id || body.userId;
+    if (!userId) {
+      throw new UnauthorizedException('Authentication required');
+    }
+    const ip = req.ip || req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress;
+    const userAgent = req.headers?.['user-agent'];
+    return this.authService.signPersonalGuaranty(userId, body, ip, userAgent);
   }
 }

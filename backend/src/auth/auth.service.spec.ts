@@ -3,12 +3,13 @@ import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
 import { MailService } from '../mail/mail.service';
 import { St120GeneratorService } from '../tax/st120-generator.service';
-import { UnauthorizedException, ConflictException, BadRequestException } from '@nestjs/common';
+import { UnauthorizedException, ConflictException, BadRequestException, NotFoundException } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import { hashPassword, verifyJwt } from './crypto.util';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { SystemConfig } from '../system-configs/system-config.entity';
 import { Address } from '../addresses/address.entity';
+import { LegalAgreement } from './legal-agreement.entity';
 
 jest.mock('nodemailer');
 
@@ -28,6 +29,10 @@ describe('AuthService', () => {
     setResetPasswordToken: jest.fn().mockResolvedValue(true),
     findByResetPasswordToken: jest.fn(),
     clearResetPasswordToken: jest.fn().mockResolvedValue(true),
+    userRepository: {
+      save: jest.fn((user) => Promise.resolve(user)),
+      update: jest.fn().mockResolvedValue(true),
+    },
   };
 
   const mockMailService = {
@@ -42,6 +47,12 @@ describe('AuthService', () => {
   const mockAddressRepository = {
     create: jest.fn((dto) => ({ id: 'addr-uuid-123', ...dto })),
     save: jest.fn((entity) => Promise.resolve({ id: 'addr-uuid-123', ...entity })),
+    findOne: jest.fn(),
+  };
+
+  const mockLegalAgreementRepository = {
+    create: jest.fn((dto) => ({ id: 'la-uuid-123', ...dto })),
+    save: jest.fn((entity) => Promise.resolve({ id: entity.id || 'la-uuid-123', ...entity })),
     findOne: jest.fn(),
   };
 
@@ -62,6 +73,7 @@ describe('AuthService', () => {
         { provide: MailService, useValue: mockMailService },
         { provide: getRepositoryToken(SystemConfig), useValue: mockSystemConfigRepository },
         { provide: getRepositoryToken(Address), useValue: mockAddressRepository },
+        { provide: getRepositoryToken(LegalAgreement), useValue: mockLegalAgreementRepository },
         { provide: St120GeneratorService, useValue: mockSt120GeneratorService },
       ],
     }).compile();
@@ -842,6 +854,193 @@ describe('AuthService', () => {
       expect(res.account_status).toBe('APPROVED');
       expect(res.session).not.toBeNull();
       expect(res.session?.access_token).toBeDefined();
+    });
+  });
+
+  describe('TASK-103-02: acceptUpdatedTerms', () => {
+    const validTermsDto = {
+      business_type: 'LLC',
+      owner_names: 'John Doe, Jane Smith',
+      terms_consent_1: true,
+      terms_consent_2: true,
+      terms_consent_3: true,
+      terms_consent_4: true,
+      signature_text: 'John Doe',
+      signer_name: 'John Doe',
+      signer_title: 'Managing Partner',
+      signer_phone: '718-555-0199',
+      signer_email: 'john@example.com',
+    };
+
+    it('Happy path: accepts updated terms v2026.11.30 and records legal agreement', async () => {
+      const mockUser = {
+        id: 'user-terms-1',
+        email: 'john@example.com',
+        role: 'client',
+        terms_version: 'v2026.10.29',
+        personal_guaranty_status: 'NOT_REQUIRED',
+      };
+      mockUsersService.findOne.mockResolvedValueOnce(mockUser);
+
+      const result = await service.acceptUpdatedTerms('user-terms-1', validTermsDto, '198.51.100.10', 'Jest/1.0');
+
+      expect(result.success).toBe(true);
+      expect(result.user.terms_version).toBe('v2026.11.30');
+      expect(result.user.business_type).toBe('LLC');
+      expect(result.user.owner_names).toBe('John Doe, Jane Smith');
+      expect(mockLegalAgreementRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agreement_type: 'TERMS_AND_CONDITIONS',
+          terms_version: 'v2026.11.30',
+          signature_text: 'John Doe',
+          business_type: 'LLC',
+          owner_names: 'John Doe, Jane Smith',
+        }),
+      );
+    });
+
+    it('Sad path 1 (§6): throws NotFoundException when user does not exist', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce(null);
+
+      await expect(
+        service.acceptUpdatedTerms('non-existent-user', validTermsDto),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('Sad path 2 (§6): throws BadRequestException when business_type is missing or empty', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce({ id: 'user-1' });
+
+      await expect(
+        service.acceptUpdatedTerms('user-1', { ...validTermsDto, business_type: '' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Sad path 3 (§6): throws BadRequestException when owner_names is missing or empty', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce({ id: 'user-1' });
+
+      await expect(
+        service.acceptUpdatedTerms('user-1', { ...validTermsDto, owner_names: '   ' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Sad path 4 (§6): throws BadRequestException when any of the 4 mandatory consent checkboxes is missing or false', async () => {
+      mockUsersService.findOne.mockResolvedValue({ id: 'user-1' });
+
+      await expect(
+        service.acceptUpdatedTerms('user-1', { ...validTermsDto, terms_consent_1: false }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.acceptUpdatedTerms('user-1', { ...validTermsDto, terms_consent_2: false }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.acceptUpdatedTerms('user-1', { ...validTermsDto, terms_consent_3: false }),
+      ).rejects.toThrow(BadRequestException);
+
+      await expect(
+        service.acceptUpdatedTerms('user-1', { ...validTermsDto, terms_consent_4: false }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Sad path 5 (§6): throws BadRequestException when signature_text is missing or too short', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce({ id: 'user-1' });
+
+      await expect(
+        service.acceptUpdatedTerms('user-1', { ...validTermsDto, signature_text: ' ' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('TASK-103-02: signPersonalGuaranty', () => {
+    const validGuarantyDto = {
+      guarantor_name: 'Jane Smith',
+      guarantor_home_address: '456 Elm Street, Brooklyn, NY 11201',
+      guarantor_phone: '718-555-0199',
+      guarantor_email: 'jane@example.com',
+      clause_4_9_consent: true,
+      signature_text: 'Jane Smith',
+    };
+
+    it('Happy path: successfully signs personal guaranty and updates personal_guaranty_status to SIGNED', async () => {
+      const mockUser = {
+        id: 'user-pg-1',
+        email: 'jane@example.com',
+        role: 'client',
+        personal_guaranty_status: 'PENDING',
+      };
+      mockUsersService.findOne.mockResolvedValueOnce(mockUser);
+
+      const result = await service.signPersonalGuaranty('user-pg-1', validGuarantyDto, '198.51.100.20', 'Jest/1.0');
+
+      expect(result.success).toBe(true);
+      expect(result.user.personal_guaranty_status).toBe('SIGNED');
+      expect(mockUser.personal_guaranty_status).toBe('SIGNED');
+      expect(mockLegalAgreementRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agreement_type: 'PERSONAL_GUARANTY',
+          terms_version: 'v2026.11.30',
+          signer_name: 'Jane Smith',
+          guarantor_home_address: '456 Elm Street, Brooklyn, NY 11201',
+          signature_text: 'Jane Smith',
+        }),
+      );
+    });
+
+    it('Sad path 1 (§6): throws NotFoundException when user does not exist', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce(null);
+
+      await expect(
+        service.signPersonalGuaranty('non-existent-user', validGuarantyDto),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('Sad path 2 (§6): throws BadRequestException when guarantor name is missing or too short', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce({ id: 'user-1' });
+
+      await expect(
+        service.signPersonalGuaranty('user-1', { ...validGuarantyDto, guarantor_name: '' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Sad path 3 (§6): throws BadRequestException when residential address is missing or too short', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce({ id: 'user-1' });
+
+      await expect(
+        service.signPersonalGuaranty('user-1', { ...validGuarantyDto, guarantor_home_address: '123' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Sad path 4 (§6): throws BadRequestException when phone has fewer than 10 digits', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce({ id: 'user-1' });
+
+      await expect(
+        service.signPersonalGuaranty('user-1', { ...validGuarantyDto, guarantor_phone: '12345' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Sad path 5 (§6): throws BadRequestException when email is invalid format', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce({ id: 'user-1' });
+
+      await expect(
+        service.signPersonalGuaranty('user-1', { ...validGuarantyDto, guarantor_email: 'not-an-email' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Sad path 6 (§6): throws BadRequestException when clause 4.9 consent is not granted', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce({ id: 'user-1' });
+
+      await expect(
+        service.signPersonalGuaranty('user-1', { ...validGuarantyDto, clause_4_9_consent: false }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('Sad path 7 (§6): throws BadRequestException when signature_text is missing', async () => {
+      mockUsersService.findOne.mockResolvedValueOnce({ id: 'user-1' });
+
+      await expect(
+        service.signPersonalGuaranty('user-1', { ...validGuarantyDto, signature_text: '' }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 });
