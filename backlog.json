@@ -3,8 +3,8 @@
   "version": "5.7.3",
   "kernel_version": "5.7.3",
   "status": "IN_PROGRESS",
-  "current_sprint": "S102",
-  "current_task": "TASK-102-01",
+  "current_sprint": "S103",
+  "current_task": "TASK-103-01",
   "technical_debt": [
     {
       "id": "DEBT-01",
@@ -85,7 +85,7 @@
     {
       "id": "S102",
       "title": "Sprint S102: Auditoría Global Omnipresente (Read-Only SoD), Paginación de Órdenes y Prevalencia de Admin",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "tasks": [
         {
           "id": "TASK-102-01",
@@ -165,90 +165,188 @@
           "veracity_hash": null
         }
       ]
+    },
+    {
+      "id": "S103",
+      "title": "Sprint S103: Blindaje de Términos Comerciales v2026.11.30, Garantía Personal B2B, Re-Aceptación Obligatoria y Expediente Probatorio PDF",
+      "status": "IN_PROGRESS",
+      "tasks": [
+        {
+          "id": "TASK-103-01",
+          "title": "Migración SQLite no destructiva de users y entidad LegalAgreement para registro inmutable de auditoría",
+          "status": "TODO",
+          "type": "BACKEND/DATABASE",
+          "predicted_files": [
+            "backend/src/app.module.ts",
+            "backend/src/users/user.entity.ts",
+            "backend/src/auth/legal-agreement.entity.ts",
+            "backend/src/auth/auth.module.ts"
+          ],
+          "detail_doc": "En backend/src/app.module.ts, agregar migración segura con PRAGMA table_info(users) añadiendo las columnas business_type, owner_names y personal_guaranty_status (DEFAULT NOT_REQUIRED). Crear entidad TypeORM LegalAgreement (legal_agreements) con id (uuid PK), user_id (FK), agreement_type (TERMS_AND_CONDITIONS | PERSONAL_GUARANTY), terms_version, signer_name, signer_title, signer_phone, signer_email, guarantor_home_address, business_type, owner_names, signature_text, consents_json (text), full_legal_text (text), ip_address, user_agent, signed_at (datetime). Registrar la entidad en AuthModule.",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-103-02",
+          "title": "Actualización bilingüe de términos comerciales v2026.11.30 y endpoints de suscripción legal",
+          "status": "TODO",
+          "type": "BACKEND/LEGAL-POLICIES",
+          "predicted_files": [
+            "backend/src/system-configs/system-configs.service.ts",
+            "backend/src/auth/auth.service.ts",
+            "backend/src/auth/auth.controller.ts",
+            "backend/src/auth/dto/accept-terms.dto.ts"
+          ],
+          "detail_doc": "En system-configs.service.ts, actualizar términos comerciales en inglés y español para v2026.11.30 con fecha Effective: November 30, 2026 incorporando textualmente las cláusulas 1.7, 3.2 y 4.9 y sus traducciones exactas. En AuthService y AuthController, implementar endpoints POST /auth/accept-updated-terms (valida business_type, owner_names, 4 casillas, firma y registra en legal_agreements y users) y POST /auth/sign-personal-guaranty (valida nombre, dirección residencial, teléfono, email, casilla 4.9, firma y registra en legal_agreements actualizando personal_guaranty_status a SIGNED).",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-103-03",
+          "title": "Formulario de registro mayorista con business_type, owner_names y 4 casillas obligatorias",
+          "status": "TODO",
+          "type": "FRONTEND/REGISTER",
+          "predicted_files": [
+            "frontend/components/auth/RegisterForm.tsx",
+            "frontend/app/auth/register/page.tsx",
+            "frontend/app/terms/page.tsx"
+          ],
+          "detail_doc": "En RegisterForm.tsx y register/page.tsx, añadir campos obligatorios business_type (selector: Corporation, LLC, Sole proprietor, Not a registered business) y owner_names. Incorporar la 4ª casilla de consentimiento legal bajo la primera (I confirm the business named above is legally registered...). Ninguna casilla marcada por defecto. Botón bloqueado hasta marcar las 4 casillas y escribir firma. Actualizar el acordeón legal y la vista pública /terms con la versión v2026.11.30.",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-103-04",
+          "title": "Interceptor modal de re-aceptación de términos y pantalla PERSONAL GUARANTY para clientes existentes",
+          "status": "TODO",
+          "type": "FRONTEND/CLIENT-GATE",
+          "predicted_files": [
+            "frontend/components/auth/TermsReacceptanceModal.tsx",
+            "frontend/components/auth/PersonalGuarantyModal.tsx",
+            "frontend/context/AuthContext.tsx",
+            "frontend/app/layout.tsx"
+          ],
+          "detail_doc": "En AuthContext.tsx y layout.tsx, interceptar clientes autenticados cuya terms_version != v2026.11.30 o falte business_type/owner_names con TermsReacceptanceModal bloqueando navegación del catálogo y pedidos. Al completar, si el cliente tiene crédito o cheque activado por admin y personal_guaranty_status != SIGNED, transitar a PersonalGuarantyModal con cláusula 4.9 íntegra, campos de garante (nombre, dirección, teléfono, email), casilla propia y firma separada. Si no firma garantía, no bloquea compras pero crédito y cheque quedan deshabilitados.",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-103-05",
+          "title": "Restricción estricta de checkout sin garantía y visor de expediente legal en panel administrativo",
+          "status": "TODO",
+          "type": "FULLSTACK/GUARANTY-ENFORCEMENT",
+          "predicted_files": [
+            "backend/src/orders/orders.service.ts",
+            "frontend/app/checkout/page.tsx",
+            "frontend/app/admin/clients/page.tsx",
+            "backend/src/users/users.service.ts"
+          ],
+          "detail_doc": "En orders.service.ts, rechazar con BadRequestException cualquier orden con payment_method credit o check si el usuario no tiene personal_guaranty_status === SIGNED. En checkout/page.tsx, deshabilitar opciones de crédito y cheque si la garantía no está firmada, indicando que solo tarjeta o Zelle están permitidos. En /admin/clients/page.tsx, mostrar badge de garantía personal (FIRMADA / PENDIENTE) y switches para activar/desactivar crédito y cheque independientemente.",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-103-06",
+          "title": "Generación de expediente probatorio PDF con pdf-lib y certificación de despliegue en testing",
+          "status": "TODO",
+          "type": "FULLSTACK/AUDIT-CERTIFICATION",
+          "predicted_files": [
+            "backend/src/auth/legal-dossier.service.ts",
+            "backend/src/auth/legal-dossier.service.spec.ts",
+            "backend/src/auth/auth.service.spec.ts",
+            "backend/src/auth/legal-dossier.controller.ts",
+            "deploy-testing.sh"
+          ],
+          "detail_doc": "Crear LegalDossierService en backend utilizando pdf-lib para generar certificado PDF probatorio descargable (GET /api/admin/legal-dossier/:userId): datos de empresa, firmantes, cronología inmutable de firmas en legal_agreements, textos completos, casillas, fecha/hora e IPs bajo NY ESRA / E-SIGN Act. Agregar suite de pruebas unitarias Jest con Sad Paths (§6). Ejecutar compilación limpia y desplegar en testing.jhoanes.com.",
+          "veracity_hash": null
+        }
+      ]
     }
   ],
   "archived_sprints_count": 2,
   "archive_file": "vault/runtime/backlog_archive.json",
   "active_sprint": {
-    "id": "S102",
-    "title": "Sprint S102: Auditoría Global Omnipresente (Read-Only SoD), Paginación de Órdenes y Prevalencia de Admin",
+    "id": "S103",
+    "title": "Sprint S103: Blindaje de Términos Comerciales v2026.11.30, Garantía Personal B2B, Re-Aceptación Obligatoria y Expediente Probatorio PDF",
     "status": "IN_PROGRESS",
     "tasks": [
       {
-        "id": "TASK-102-01",
-        "title": "Prevalencia de sesión Admin sobre cookies residuales y saneamiento de session_role en AuthContext y orders/page.tsx",
-        "status": "DONE",
-        "type": "FRONTEND/SECURITY",
-        "predicted_files": [
-          "frontend/app/admin/orders/page.tsx",
-          "frontend/context/AuthContext.tsx",
-          "frontend/middleware.ts"
-        ],
-        "detail_doc": "En frontend/app/admin/orders/page.tsx, isAuditor debe ser evaluado estrictamente como userRole === \"admin\" ? false : (userRole === \"auditor\"). Si el usuario autenticado tiene rol admin, document.cookie residual con session_role=auditor debe ser purgada de inmediato mediante clearSessionCookies() o eliminación explícita. En AuthContext.tsx, asegurar que al iniciar sesión como admin, la cookie session_role se sobreescriba como \"admin\". En middleware.ts, dar prioridad a jwtPayload?.role sobre cookieRole.",
-        "veracity_hash": null
-      },
-      {
-        "id": "TASK-102-02",
-        "title": "Auditoría Global: Apertura de lectura en middleware y sidebar (/admin/*, /produccion, /delivery) con interfaz Read-Only SoD",
-        "status": "TODO",
-        "type": "FRONTEND/UX-PERMISSIONS",
-        "predicted_files": [
-          "frontend/middleware.ts",
-          "frontend/components/layout/AdminSidebar.tsx",
-          "frontend/app/admin/clients/page.tsx",
-          "frontend/app/admin/products/page.tsx"
-        ],
-        "detail_doc": "En frontend/middleware.ts, eliminar la restricción que confina al auditor solo a orders/reports/finance; permitir al auditor navegar libremente por todas las rutas de /admin/*, /produccion y /delivery. En AdminSidebar.tsx, mostrar los módulos de Clientes, Productos, Producción y Configuración al auditor con indicador de modo sólo lectura. En /admin/clients/page.tsx y /admin/products/page.tsx, deshabilitar botones mutativos (crear, editar, eliminar, alterar crédito) cuando el rol sea auditor.",
-        "veracity_hash": null
-      },
-      {
-        "id": "TASK-102-03",
-        "title": "Unificación de autorización Read-Only para auditor en delivery-incidents.service.ts y tax.service.ts",
-        "status": "TODO",
-        "type": "BACKEND/PERMISSIONS",
-        "predicted_files": [
-          "backend/src/orders/delivery-incidents.service.ts",
-          "backend/src/orders/delivery-incidents.controller.ts",
-          "backend/src/tax/tax.service.ts",
-          "backend/src/tax/tax.controller.ts"
-        ],
-        "detail_doc": "En DeliveryIncidentsService.findByOrder y findByUser, autorizar explícitamente a usuarios con rol auditor para consultar incidencias sin lanzar ForbiddenException. En TaxService (findExemptionByUser, downloadCertificate), permitir que el rol auditor consulte y descargue certificados fiscales ST-120 de clientes para conciliación. Los endpoints mutativos (POST/PATCH/DELETE) siguen prohibidos para auditor manteniendo SoD.",
-        "veracity_hash": null
-      },
-      {
-        "id": "TASK-102-04",
-        "title": "Eliminación de take:100 en orders.service.ts con soporte de paginación y búsqueda transversal en base de datos",
+        "id": "TASK-103-01",
+        "title": "Migración SQLite no destructiva de users y entidad LegalAgreement para registro inmutable de auditoría",
         "status": "TODO",
         "type": "BACKEND/DATABASE",
         "predicted_files": [
-          "backend/src/orders/orders.service.ts",
-          "backend/src/orders/orders.controller.ts"
+          "backend/src/app.module.ts",
+          "backend/src/users/user.entity.ts",
+          "backend/src/auth/legal-agreement.entity.ts",
+          "backend/src/auth/auth.module.ts"
         ],
-        "detail_doc": "En OrdersService.findAll(), remover el límite fijo take: 100 que oculta 127+ órdenes en producción. Permitir opcionalmente recibir query params (search, status, limit) o retornar la colección completa ordenada por created_at DESC. Garantizar que las 227+ órdenes registradas en database.sqlite sean consultables y buscables por cliente, ID o número de factura.",
+        "detail_doc": "En backend/src/app.module.ts, agregar migración segura con PRAGMA table_info(users) añadiendo las columnas business_type, owner_names y personal_guaranty_status (DEFAULT NOT_REQUIRED). Crear entidad TypeORM LegalAgreement (legal_agreements) con id (uuid PK), user_id (FK), agreement_type (TERMS_AND_CONDITIONS | PERSONAL_GUARANTY), terms_version, signer_name, signer_title, signer_phone, signer_email, guarantor_home_address, business_type, owner_names, signature_text, consents_json (text), full_legal_text (text), ip_address, user_agent, signed_at (datetime). Registrar la entidad en AuthModule.",
         "veracity_hash": null
       },
       {
-        "id": "TASK-102-05",
-        "title": "Búsqueda omnicanal en /admin/orders con badges de coincidencia inter-pestañas y normalización de fechas",
-        "status": "DONE",
-        "type": "FRONTEND/ORDERS-UI",
-        "predicted_files": [
-          "frontend/app/admin/orders/page.tsx"
-        ],
-        "detail_doc": "En frontend/app/admin/orders/page.tsx, cuando el usuario ingresa un texto en el buscador, si no hay resultados en la pestaña activa pero existen coincidencias en otras pestañas (\"Verificaciones Pendientes\", \"Borradores / Abandonados\"), mostrar un indicador visual/badge de coincidencias con botón para cambiar de pestaña con un clic. Normalizar la comparación de fechas para evitar que formatos textuales (ej. \"Friday, November 13\") provoquen fallas silenciosas en el filtro de despacho.",
-        "veracity_hash": null
-      },
-      {
-        "id": "TASK-102-06",
-        "title": "Suite de pruebas unitarias Sad Path (§6) para rol auditor, build limpio y certificación en VPS testing y prod",
+        "id": "TASK-103-02",
+        "title": "Actualización bilingüe de términos comerciales v2026.11.30 y endpoints de suscripción legal",
         "status": "TODO",
-        "type": "TEST/CERTIFICATION",
+        "type": "BACKEND/LEGAL-POLICIES",
         "predicted_files": [
-          "backend/src/orders/delivery-incidents.service.spec.ts",
-          "backend/src/orders/orders.service.spec.ts",
-          "backend/src/tax/tax.service.spec.ts"
+          "backend/src/system-configs/system-configs.service.ts",
+          "backend/src/auth/auth.service.ts",
+          "backend/src/auth/auth.controller.ts",
+          "backend/src/auth/dto/accept-terms.dto.ts"
         ],
-        "detail_doc": "Implementar tests unitarios con Sad Path mandatorio (§6) verificando: 1) Auditor consulta incidencias y ST-120 -> 200 OK. 2) Cliente ajeno a la orden intenta consultar incidencias -> lanza ForbiddenException (rejects). 3) Auditor intenta mutar estado -> lanza ForbiddenException (SoD). 4) findAll() devuelve órdenes completas. Ejecutar build limpio de backend y frontend.",
+        "detail_doc": "En system-configs.service.ts, actualizar términos comerciales en inglés y español para v2026.11.30 con fecha Effective: November 30, 2026 incorporando textualmente las cláusulas 1.7, 3.2 y 4.9 y sus traducciones exactas. En AuthService y AuthController, implementar endpoints POST /auth/accept-updated-terms (valida business_type, owner_names, 4 casillas, firma y registra en legal_agreements y users) y POST /auth/sign-personal-guaranty (valida nombre, dirección residencial, teléfono, email, casilla 4.9, firma y registra en legal_agreements actualizando personal_guaranty_status a SIGNED).",
+        "veracity_hash": null
+      },
+      {
+        "id": "TASK-103-03",
+        "title": "Formulario de registro mayorista con business_type, owner_names y 4 casillas obligatorias",
+        "status": "TODO",
+        "type": "FRONTEND/REGISTER",
+        "predicted_files": [
+          "frontend/components/auth/RegisterForm.tsx",
+          "frontend/app/auth/register/page.tsx",
+          "frontend/app/terms/page.tsx"
+        ],
+        "detail_doc": "En RegisterForm.tsx y register/page.tsx, añadir campos obligatorios business_type (selector: Corporation, LLC, Sole proprietor, Not a registered business) y owner_names. Incorporar la 4ª casilla de consentimiento legal bajo la primera (I confirm the business named above is legally registered...). Ninguna casilla marcada por defecto. Botón bloqueado hasta marcar las 4 casillas y escribir firma. Actualizar el acordeón legal y la vista pública /terms con la versión v2026.11.30.",
+        "veracity_hash": null
+      },
+      {
+        "id": "TASK-103-04",
+        "title": "Interceptor modal de re-aceptación de términos y pantalla PERSONAL GUARANTY para clientes existentes",
+        "status": "TODO",
+        "type": "FRONTEND/CLIENT-GATE",
+        "predicted_files": [
+          "frontend/components/auth/TermsReacceptanceModal.tsx",
+          "frontend/components/auth/PersonalGuarantyModal.tsx",
+          "frontend/context/AuthContext.tsx",
+          "frontend/app/layout.tsx"
+        ],
+        "detail_doc": "En AuthContext.tsx y layout.tsx, interceptar clientes autenticados cuya terms_version != v2026.11.30 o falte business_type/owner_names con TermsReacceptanceModal bloqueando navegación del catálogo y pedidos. Al completar, si el cliente tiene crédito o cheque activado por admin y personal_guaranty_status != SIGNED, transitar a PersonalGuarantyModal con cláusula 4.9 íntegra, campos de garante (nombre, dirección, teléfono, email), casilla propia y firma separada. Si no firma garantía, no bloquea compras pero crédito y cheque quedan deshabilitados.",
+        "veracity_hash": null
+      },
+      {
+        "id": "TASK-103-05",
+        "title": "Restricción estricta de checkout sin garantía y visor de expediente legal en panel administrativo",
+        "status": "TODO",
+        "type": "FULLSTACK/GUARANTY-ENFORCEMENT",
+        "predicted_files": [
+          "backend/src/orders/orders.service.ts",
+          "frontend/app/checkout/page.tsx",
+          "frontend/app/admin/clients/page.tsx",
+          "backend/src/users/users.service.ts"
+        ],
+        "detail_doc": "En orders.service.ts, rechazar con BadRequestException cualquier orden con payment_method credit o check si el usuario no tiene personal_guaranty_status === SIGNED. En checkout/page.tsx, deshabilitar opciones de crédito y cheque si la garantía no está firmada, indicando que solo tarjeta o Zelle están permitidos. En /admin/clients/page.tsx, mostrar badge de garantía personal (FIRMADA / PENDIENTE) y switches para activar/desactivar crédito y cheque independientemente.",
+        "veracity_hash": null
+      },
+      {
+        "id": "TASK-103-06",
+        "title": "Generación de expediente probatorio PDF con pdf-lib y certificación de despliegue en testing",
+        "status": "TODO",
+        "type": "FULLSTACK/AUDIT-CERTIFICATION",
+        "predicted_files": [
+          "backend/src/auth/legal-dossier.service.ts",
+          "backend/src/auth/legal-dossier.service.spec.ts",
+          "backend/src/auth/auth.service.spec.ts",
+          "backend/src/auth/legal-dossier.controller.ts",
+          "deploy-testing.sh"
+        ],
+        "detail_doc": "Crear LegalDossierService en backend utilizando pdf-lib para generar certificado PDF probatorio descargable (GET /api/admin/legal-dossier/:userId): datos de empresa, firmantes, cronología inmutable de firmas en legal_agreements, textos completos, casillas, fecha/hora e IPs bajo NY ESRA / E-SIGN Act. Agregar suite de pruebas unitarias Jest con Sad Paths (§6). Ejecutar compilación limpia y desplegar en testing.jhoanes.com.",
         "veracity_hash": null
       }
     ]

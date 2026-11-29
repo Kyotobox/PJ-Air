@@ -1,10 +1,10 @@
-# SPRINT S102 - Sprint Activo
-**Objetivo**: Sin objetivo especificado
+# SPRINT S103 - Sprint Activo
+**Objetivo**: Blindaje de Términos Comerciales v2026.11.30, Garantía Personal B2B, Re-Aceptación Obligatoria y Expediente Probatorio PDF
 **Fecha**: 2026-11-29
 
-- [x] **TASK-102-01** [TASK] Prevalencia de sesión Admin sobre cookies residuales y saneamiento de session_role en AuthContext y orders/page.tsx
-- [x] **TASK-102-02** [TASK] Auditoría Global: Apertura de lectura en middleware y sidebar (/admin/*, /produccion, /delivery) con interfaz Read-Only SoD
-- [x] **TASK-102-03** [TASK] Unificación de autorización Read-Only para auditor en delivery-incidents.service.ts y tax.service.ts
-- [x] **TASK-102-04** [TASK] Eliminación de take:100 en orders.service.ts con soporte de paginación y búsqueda transversal en base de datos
-- [x] **TASK-102-05** [TASK] Búsqueda omnicanal en /admin/orders con badges de coincidencia inter-pestañas y normalización de fechas
-- [x] **TASK-102-06** [TASK] Suite de pruebas unitarias Sad Path (§6) para rol auditor, build limpio y certificación en VPS testing y prod
+- [ ] **TASK-103-01** [TASK] Migración SQLite no destructiva de users y entidad LegalAgreement para registro inmutable de auditoría
+- [ ] **TASK-103-02** [TASK] Actualización bilingüe de términos comerciales v2026.11.30 y endpoints de suscripción legal
+- [ ] **TASK-103-03** [TASK] Formulario de registro mayorista con business_type, owner_names y 4 casillas obligatorias
+- [ ] **TASK-103-04** [TASK] Interceptor modal de re-aceptación de términos y pantalla PERSONAL GUARANTY para clientes existentes
+- [ ] **TASK-103-05** [TASK] Restricción estricta de checkout sin garantía y visor de expediente legal en panel administrativo
+- [ ] **TASK-103-06** [TASK] Generación de expediente probatorio PDF con pdf-lib y certificación de despliegue en testing
