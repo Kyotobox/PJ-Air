@@ -3,6 +3,7 @@ import { Address } from '../addresses/address.entity';
 import { Order } from '../orders/order.entity';
 import { ProductDiscount } from './product-discount.entity';
 import { Profile } from './profile.entity';
+import { LegalAgreement } from '../auth/legal-agreement.entity';
 
 export type UserRole = 'client' | 'admin' | 'delivery' | 'produccion' | 'auditor';
 
@@ -148,6 +149,18 @@ export class User {
 
   @Column({ type: 'varchar', length: 30, default: 'APPROVED' })
   account_status: string;
+
+  @Column({ type: 'varchar', nullable: true })
+  business_type?: string | null;
+
+  @Column({ type: 'text', nullable: true })
+  owner_names?: string | null;
+
+  @Column({ type: 'varchar', default: 'NOT_REQUIRED' })
+  personal_guaranty_status: string;
+
+  @OneToMany(() => LegalAgreement, (la) => la.user)
+  legalAgreements: LegalAgreement[];
 
   @OneToMany(() => ProductDiscount, (pd) => pd.user)
   productDiscounts: ProductDiscount[];

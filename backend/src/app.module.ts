@@ -41,13 +41,14 @@ import { Banner } from './banners/banner.entity';
 import { AddressGeocache } from './addresses/address-geocache.entity';
 import { AdminAuditLog } from './admin-actions/admin-audit-log.entity';
 import { DeliveryIncident } from './orders/entities/delivery-incident.entity';
+import { LegalAgreement } from './auth/legal-agreement.entity';
 
 @Module({
   imports: [
     TypeOrmModule.forRoot({
       type: 'sqlite',
       database: DATABASE_PATH,
-      entities: [Product, Category, User, Profile, Address, AddressGeocache, Order, OrderItem, ProductDiscount, SystemConfig, DeliveryZone, CheckPayment, Feedback, Banner, AdminAuditLog, DeliveryIncident],
+      entities: [Product, Category, User, Profile, Address, AddressGeocache, Order, OrderItem, ProductDiscount, SystemConfig, DeliveryZone, CheckPayment, Feedback, Banner, AdminAuditLog, DeliveryIncident, LegalAgreement],
       synchronize: NODE_ENV !== 'production',
       logging: false,
     }),
@@ -218,6 +219,15 @@ export class AppModule implements OnModuleInit {
       }
       if (!userColNames.includes('utm_content')) {
         await qr.query(`ALTER TABLE users ADD COLUMN utm_content VARCHAR(100);`);
+      }
+      if (!userColNames.includes('business_type')) {
+        await qr.query(`ALTER TABLE users ADD COLUMN business_type VARCHAR;`);
+      }
+      if (!userColNames.includes('owner_names')) {
+        await qr.query(`ALTER TABLE users ADD COLUMN owner_names TEXT;`);
+      }
+      if (!userColNames.includes('personal_guaranty_status')) {
+        await qr.query(`ALTER TABLE users ADD COLUMN personal_guaranty_status VARCHAR DEFAULT 'NOT_REQUIRED';`);
       }
 
       await qr.query(`
@@ -395,6 +405,32 @@ export class AppModule implements OnModuleInit {
       await qr.query(`CREATE INDEX IF NOT EXISTS idx_delivery_incidents_order_id ON delivery_incidents(order_id);`);
       await qr.query(`CREATE INDEX IF NOT EXISTS idx_delivery_incidents_user_id ON delivery_incidents(user_id);`);
       await qr.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_delivery_incidents_voucher_code ON delivery_incidents(voucher_code);`);
+
+      // TASK-103-01: Crear tabla legal_agreements si no existe e índices para registro inmutable de auditoría
+      await qr.query(`
+        CREATE TABLE IF NOT EXISTS legal_agreements (
+          id VARCHAR PRIMARY KEY NOT NULL,
+          user_id VARCHAR NOT NULL,
+          agreement_type VARCHAR NOT NULL,
+          terms_version VARCHAR NOT NULL,
+          signer_name VARCHAR NOT NULL,
+          signer_title VARCHAR,
+          signer_phone VARCHAR,
+          signer_email VARCHAR,
+          guarantor_home_address TEXT,
+          business_type VARCHAR,
+          owner_names TEXT,
+          signature_text VARCHAR NOT NULL,
+          consents_json TEXT,
+          full_legal_text TEXT,
+          ip_address VARCHAR,
+          user_agent TEXT,
+          signed_at DATETIME DEFAULT (datetime('now')),
+          created_at DATETIME DEFAULT (datetime('now'))
+        );
+      `);
+      await qr.query(`CREATE INDEX IF NOT EXISTS idx_legal_agreements_user_id ON legal_agreements(user_id);`);
+      await qr.query(`CREATE INDEX IF NOT EXISTS idx_legal_agreements_type ON legal_agreements(agreement_type);`);
 
       await qr.release();
       this.logger.log('Schema verification completed successfully.');

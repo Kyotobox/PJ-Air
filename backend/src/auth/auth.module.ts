@@ -11,6 +11,7 @@ import { MailModule } from '../mail/mail.module';
 import { TaxModule } from '../tax/tax.module';
 import { SystemConfig } from '../system-configs/system-config.entity';
 import { Address } from '../addresses/address.entity';
+import { LegalAgreement } from './legal-agreement.entity';
 
 @Module({
   imports: [
@@ -18,11 +19,11 @@ import { Address } from '../addresses/address.entity';
     SmsModule,
     MailModule,
     TaxModule,
-    TypeOrmModule.forFeature([SystemConfig, Address]),
+    TypeOrmModule.forFeature([SystemConfig, Address, LegalAgreement]),
   ],
   providers: [AuthService, AuthGuard, RolesGuard, Reflector],
   controllers: [AuthController],
-  exports: [AuthService, AuthGuard, RolesGuard, Reflector],
+  exports: [AuthService, AuthGuard, RolesGuard, Reflector, TypeOrmModule],
 })
 export class AuthModule {}
 

@@ -4,7 +4,7 @@
   "kernel_version": "5.7.3",
   "status": "IN_PROGRESS",
   "current_sprint": "S103",
-  "current_task": "TASK-103-01",
+  "current_task": "TASK-103-02",
   "technical_debt": [
     {
       "id": "DEBT-01",
@@ -174,7 +174,7 @@
         {
           "id": "TASK-103-01",
           "title": "Migración SQLite no destructiva de users y entidad LegalAgreement para registro inmutable de auditoría",
-          "status": "TODO",
+          "status": "DONE",
           "type": "BACKEND/DATABASE",
           "predicted_files": [
             "backend/src/app.module.ts",
@@ -268,7 +268,7 @@
       {
         "id": "TASK-103-01",
         "title": "Migración SQLite no destructiva de users y entidad LegalAgreement para registro inmutable de auditoría",
-        "status": "TODO",
+        "status": "DONE",
         "type": "BACKEND/DATABASE",
         "predicted_files": [
           "backend/src/app.module.ts",
