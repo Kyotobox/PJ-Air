@@ -8,7 +8,7 @@ import {
 import {
     TERMS_FALLBACK_EN_V2026_11_30,
     TERMS_FALLBACK_ES_V2026_11_30,
-} from '@/app/terms/page';
+} from '@/lib/terms-constants';
 
 describe('TASK-103-03: Formulario de registro mayorista con business_type, owner_names y 4 casillas obligatorias', () => {
     describe('validateWholesaleBusinessType (Happy & Sad Paths - §6)', () => {

@@ -77,6 +77,13 @@ interface UserRecord {
     facade_audit_status?: string;
     facade_rejection_reason?: string;
     company_name?: string;
+    business_type?: string;
+    owner_names?: string;
+    signer_name?: string;
+    signer_title?: string;
+    personal_guaranty_status?: string;
+    terms_version?: string;
+    accepted_at?: string;
     profile?: {
         full_name?: string;
         username?: string;
@@ -237,6 +244,36 @@ export default function AdminClientsPage() {
     const [clientIncidents, setClientIncidents] = useState<any[]>([]);
     const [loadingClientIncidents, setLoadingClientIncidents] = useState(false);
     const [selectedIncidentForReview, setSelectedIncidentForReview] = useState<any | null>(null);
+    const [isDownloadingDossier, setIsDownloadingDossier] = useState(false);
+
+    const handleDownloadLegalDossier = async (userToDownload: UserRecord) => {
+        setIsDownloadingDossier(true);
+        try {
+            const token = localStorage.getItem('token');
+            const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+            let response = await fetch(`${API_URL}/api/users/${userToDownload.id}/legal-dossier`, { headers });
+            if (!response.ok) {
+                response = await fetch(`${API_URL}/users/${userToDownload.id}/legal-dossier`, { headers });
+            }
+            if (!response.ok) {
+                throw new Error('No se pudo generar el expediente legal probatorio');
+            }
+            const blob = await response.blob();
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = downloadUrl;
+            link.download = `legal-dossier-${userToDownload.id.slice(0, 8)}.pdf`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(downloadUrl);
+            showToast('✅ Expediente legal PDF descargado exitosamente');
+        } catch (err: any) {
+            showToast(`❌ ${err.message || 'Error al descargar expediente'}`);
+        } finally {
+            setIsDownloadingDossier(false);
+        }
+    };
 
     const fetchClientIncidents = async (clientId: string) => {
         try {
@@ -1046,6 +1083,15 @@ export default function AdminClientsPage() {
                                                     Cheque ON
                                                 </span>
                                             )}
+                                            {(u.account_type === 'credit' || u.check_enabled) && (
+                                                <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider border ${
+                                                    u.personal_guaranty_status === 'SIGNED'
+                                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                                                }`} title={u.personal_guaranty_status === 'SIGNED' ? 'Garantía Personal Firmada' : 'Garantía Personal Pendiente'}>
+                                                    {u.personal_guaranty_status === 'SIGNED' ? 'Garantía ✓' : 'Garantía Pend.'}
+                                                </span>
+                                            )}
                                             {u.ach_enabled && (
                                                 <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200" title="Transferencia ACH habilitada">
                                                     ACH ON
@@ -1598,6 +1644,60 @@ export default function AdminClientsPage() {
                                                     Certificado archivado ✓
                                                 </span>
                                             )}
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            {/* Section: B2B Legal Terms & Personal Guaranty (TASK-103-05/06) */}
+                            <section>
+                                <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
+                                    <div className="flex items-center gap-3">
+                                        <div className="w-1.5 h-6 bg-indigo-600 rounded-full" />
+                                        <h3 className="text-xs font-black uppercase tracking-[.2em] text-slate-400">
+                                            Términos Comerciales B2B y Garantía Personal
+                                        </h3>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDownloadLegalDossier(selectedUser)}
+                                        disabled={isDownloadingDossier}
+                                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-sm disabled:opacity-50"
+                                        title="Descargar expediente probatorio con auditoría de firmas, IP y cláusulas"
+                                    >
+                                        {isDownloadingDossier ? <Loader2 size={14} className="animate-spin" /> : <FileText size={14} />}
+                                        <span>Descargar Expediente Legal (PDF)</span>
+                                    </button>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                    <div className="bg-slate-50 p-5 rounded-3xl border border-slate-100">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase mb-1 block">Tipo de Empresa / Negocio</label>
+                                        <p className="font-bold text-slate-800 text-sm">
+                                            {selectedUser.business_type || 'No especificado'}
+                                        </p>
+                                    </div>
+                                    <div className="bg-slate-50 p-5 rounded-3xl border border-slate-100">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase mb-1 block">Propietario(s) / Dueño(s)</label>
+                                        <p className="font-bold text-slate-800 text-sm">
+                                            {selectedUser.owner_names || 'No especificado'}
+                                        </p>
+                                    </div>
+                                    <div className="bg-slate-50 p-5 rounded-3xl border border-slate-100">
+                                        <label className="text-[10px] font-black text-slate-400 uppercase mb-1 block">Garantía Personal (Cláusula 4.9)</label>
+                                        <div className="mt-1">
+                                            <span className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-wider border ${
+                                                selectedUser.personal_guaranty_status === 'SIGNED'
+                                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                                    : selectedUser.personal_guaranty_status === 'PENDING'
+                                                    ? 'bg-amber-100 text-amber-900 border-amber-200'
+                                                    : 'bg-slate-200 text-slate-700 border-slate-300'
+                                            }`}>
+                                                {selectedUser.personal_guaranty_status === 'SIGNED'
+                                                    ? 'FIRMADA ✓'
+                                                    : selectedUser.personal_guaranty_status === 'PENDING'
+                                                    ? 'PENDIENTE DE FIRMA'
+                                                    : 'NO REQUERIDA (CONTADO)'}
+                                            </span>
                                         </div>
                                     </div>
                                 </div>

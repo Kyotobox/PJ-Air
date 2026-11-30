@@ -219,7 +219,7 @@ describe('Sprint S97C: UI Edge & Boundary Cases Suite (§6, §48)', () => {
     });
 
     it('falls back to "0001" suffix when voucher and incidentId are missing or null', () => {
-      expect(formatStoreCreditVoucherCode(null, null)).toBe(`SC-${currentYear}-0001`);
+      expect(formatStoreCreditVoucherCode(null, null as any)).toBe(`SC-${currentYear}-0001`);
       expect(formatStoreCreditVoucherCode(undefined, undefined)).toBe(`SC-${currentYear}-0001`);
       expect(formatStoreCreditVoucherCode('', '')).toBe(`SC-${currentYear}-0001`);
     });

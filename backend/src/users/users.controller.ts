@@ -1,5 +1,6 @@
-import { Controller, Get, Patch, Post, Param, Body, NotFoundException, UseInterceptors, UploadedFile, BadRequestException, Delete, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Post, Param, Body, NotFoundException, UseInterceptors, UploadedFile, BadRequestException, Delete, UseGuards, Res } from '@nestjs/common';
 import { UsersService } from './users.service';
+import { LegalDossierService } from '../auth/legal-dossier.service';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname, join, resolve } from 'path';
@@ -11,7 +12,10 @@ import { Roles } from '../auth/roles.decorator';
 
 @Controller(['users', 'api/users'])
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly legalDossierService: LegalDossierService,
+  ) {}
 
   @Get()
   async findAll() {
@@ -208,5 +212,18 @@ export class UsersController {
   @Delete('product-discounts/:discountId')
   async deleteProductDiscount(@Param('discountId') discountId: string) {
     return this.usersService.deleteProductDiscount(discountId);
+  }
+
+  @Get(':id/legal-dossier')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('admin')
+  async downloadLegalDossier(@Param('id') id: string, @Res() res: any) {
+    const { buffer, filename } = await this.legalDossierService.generateLegalDossierPdf(id);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+    });
+    res.end(buffer);
   }
 }

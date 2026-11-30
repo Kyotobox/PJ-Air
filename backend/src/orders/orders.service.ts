@@ -806,6 +806,9 @@ export class OrdersService {
     const appliedCheckImageUrl = rawCheckImage ? String(rawCheckImage).trim() : null;
 
     if (isCheckPayment) {
+      if (!isManualAdmin && user?.personal_guaranty_status !== 'SIGNED') {
+        throw new BadRequestException('Para operar con pago con cheque, debe suscribir la Garantía Personal (Sección 4.9). Puede continuar su compra seleccionando tarjeta o Zelle.');
+      }
       if (!appliedCheckImageUrl && !isManualAdmin) {
         throw new BadRequestException('Foto del cheque es obligatoria para pagos con cheque');
       }
@@ -845,6 +848,10 @@ export class OrdersService {
     // Sad Path (§6): If not credit, payment_due_date must be null
     let appliedPaymentDueDate: string | null = null;
     if (appliedPaymentMethod === 'credit') {
+      // TASK-103-05: Restricción de Garantía Personal para Crédito Comercial (§4.9)
+      if (!isManualAdmin && user?.personal_guaranty_status !== 'SIGNED') {
+        throw new BadRequestException('Para operar con crédito comercial, debe suscribir la Garantía Personal (Sección 4.9). Puede continuar su compra seleccionando tarjeta o Zelle.');
+      }
       if (this.creditService) {
         appliedPaymentDueDate = this.creditService.calculatePaymentDueDate();
       } else {

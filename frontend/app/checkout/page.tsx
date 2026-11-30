@@ -7,7 +7,8 @@ import {
     Loader2, Plus, Clock, Minus, Store, Truck, Home,
     ChevronDown, Check, AlertCircle, BookmarkPlus, Bookmark,
     Map as MapIcon, RotateCcw, Search, X, Building2,
-    Moon, Key, Camera, Snowflake, ShieldCheck, ChevronUp, Upload, Trash2, FileText, Sparkles, CheckCircle2
+    Moon, Key, Camera, Snowflake, ShieldCheck, ChevronUp, Upload, Trash2, FileText, Sparkles, CheckCircle2,
+    AlertTriangle
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/context/CartContext';
@@ -778,7 +779,8 @@ export default function CheckoutPage() {
             setUserDiscounts(userData);
             setCreditSummary(creditData);
             setUserOrders(Array.isArray(ordersData) ? ordersData : []);
-            const isCredit = (creditData as any)?.account_type === 'credit' || (userData as any)?.account_type === 'credit' || user?.account_type === 'credit' || Number((creditData as any)?.credit_limit || 0) > 0;
+            const isSigned = (creditData as any)?.personal_guaranty_status === 'SIGNED' || (userData as any)?.personal_guaranty_status === 'SIGNED' || user?.personal_guaranty_status === 'SIGNED';
+            const isCredit = ((creditData as any)?.account_type === 'credit' || (userData as any)?.account_type === 'credit' || user?.account_type === 'credit' || Number((creditData as any)?.credit_limit || 0) > 0) && isSigned;
             if (isCredit) {
                 setPaymentMethod('credit');
             }
@@ -983,7 +985,9 @@ export default function CheckoutPage() {
     const totalDiscount = Math.round((rawSubtotal - discountedSubtotal + storeDiscountAmount + Number.EPSILON) * 100) / 100;
     const subtotal = rawSubtotal;
 
-    const isCreditAccount = creditSummary?.account_type === 'credit' || userDiscounts?.account_type === 'credit' || user?.account_type === 'credit' || Number(creditSummary?.credit_limit ?? userDiscounts?.credit_limit ?? (user as any)?.credit_limit ?? 0) > 0;
+    const isGuarantySigned = (profile as any)?.personal_guaranty_status === 'SIGNED' || (user as any)?.personal_guaranty_status === 'SIGNED' || (userDiscounts as any)?.personal_guaranty_status === 'SIGNED' || creditSummary?.personal_guaranty_status === 'SIGNED';
+    const rawCreditAccount = creditSummary?.account_type === 'credit' || userDiscounts?.account_type === 'credit' || user?.account_type === 'credit' || Number(creditSummary?.credit_limit ?? userDiscounts?.credit_limit ?? (user as any)?.credit_limit ?? 0) > 0;
+    const isCreditAccount = rawCreditAccount && isGuarantySigned;
     const creditLimit = Number(creditSummary?.credit_limit ?? userDiscounts?.credit_limit ?? (user as any)?.credit_limit ?? 0);
     const usedCredit = Number(creditSummary?.used_credit || 0);
     const availableCredit = creditSummary?.available_credit !== undefined ? Number(creditSummary.available_credit) : Math.max(0, creditLimit - usedCredit);
@@ -993,13 +997,20 @@ export default function CheckoutPage() {
     // TASK-73-01: Restringir opción 'Transferencia ACH Direct Debit' a cuentas con ach_enabled, autorizadas o VIP
     const isAchAvailable = Boolean(profile?.ach_enabled || (user as any)?.ach_enabled || user?.is_vip || creditSummary?.ach_enabled);
 
-    // TASK-60-05: Restringir opción 'Pago con Cheque' ÚNICAMENTE a clientes con check_enabled: true
-    const isCheckAvailable = Boolean(profile?.check_enabled || user?.check_enabled || creditSummary?.check_enabled);
+    // TASK-60-05 & TASK-103-05: Restringir opción 'Pago con Cheque' ÚNICAMENTE a clientes con check_enabled: true y Garantía Personal firmada
+    const rawCheckAvailable = Boolean(profile?.check_enabled || user?.check_enabled || creditSummary?.check_enabled);
+    const isCheckAvailable = rawCheckAvailable && isGuarantySigned;
+
+    // TASK-103-05: Aviso de Garantía Personal pendiente si tiene crédito o cheque asignado pero no firmado
+    const isGuarantyPending = (rawCreditAccount || rawCheckAvailable) && !isGuarantySigned;
 
     // TASK-94-01: Restringir opción 'Zelle' ÚNICAMENTE a clientes con zelle_enabled: true
     const isZelleAvailable = Boolean(profile?.zelle_enabled || (user as any)?.zelle_enabled || creditSummary?.zelle_enabled);
 
     useEffect(() => {
+        if (!isCreditAccount && paymentMethod === 'credit') {
+            setPaymentMethod('stripe');
+        }
         if (!isAchAvailable && paymentMethod === 'ach') {
             setPaymentMethod('stripe');
         }
@@ -1009,7 +1020,7 @@ export default function CheckoutPage() {
         if (!isZelleAvailable && paymentMethod === 'zelle') {
             setPaymentMethod('stripe');
         }
-    }, [isAchAvailable, isCheckAvailable, isZelleAvailable, paymentMethod]);
+    }, [isCreditAccount, isAchAvailable, isCheckAvailable, isZelleAvailable, paymentMethod]);
 
     // ── Delivery date (NY timezone & 12:00 PM cutoff guard - TASK-49-04 & TASK-68-04) ──────
     useEffect(() => {
@@ -1887,6 +1898,24 @@ export default function CheckoutPage() {
                             <p className="text-xs text-muted-foreground mb-6">
                                 {lbl('Selecciona tu método de pago preferido para completar la orden.', 'Choose your preferred payment method to complete the order.')}
                             </p>
+
+                            {/* TASK-103-05: Aviso de Garantía Personal Requerida */}
+                            {isGuarantyPending && (
+                                <div className="p-4 mb-6 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-3 shadow-xs">
+                                    <AlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={18} />
+                                    <div>
+                                        <p className="font-bold">
+                                            {lbl('Garantía Personal Requerida para Crédito y Cheques', 'Personal Guaranty Required for Credit & Checks')}
+                                        </p>
+                                        <p className="text-[11px] text-amber-800 mt-1 leading-relaxed">
+                                            {lbl(
+                                                'Su cuenta dispone de facilidades comerciales asignadas, pero requieren la suscripción de la Garantía Personal (Sección 4.9 de los Términos B2B) para habilitarse. Puede completar su compra pagando con tarjeta o Zelle.',
+                                                'Your account has credit or check facilities assigned, but they require signing the Personal Guaranty (Section 4.9 of B2B Terms) to activate. You can complete your purchase using card or Zelle.'
+                                            )}
+                                        </p>
+                                    </div>
+                                </div>
+                            )}
 
                             {/* Prioridad #1: Opción de Línea de Crédito Comercial B2B si la cuenta está autorizada */}
                             {isCreditAccount && (

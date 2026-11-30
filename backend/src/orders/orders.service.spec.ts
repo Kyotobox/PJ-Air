@@ -234,6 +234,7 @@ describe('OrdersService', () => {
     userRepository.findOne.mockResolvedValue({
       id: 'user-credit-1',
       account_type: 'credit',
+      personal_guaranty_status: 'SIGNED',
       credit_limit: 500,
       credit_override: false,
       orders: [
@@ -260,6 +261,7 @@ describe('OrdersService', () => {
       email: 'credit2@test.com',
       profile: { full_name: 'Empresa B2B Test' },
       account_type: 'credit',
+      personal_guaranty_status: 'SIGNED',
       credit_limit: 500,
       credit_override: true, // Emergency exception authorized
       orders: [
@@ -299,6 +301,7 @@ describe('OrdersService', () => {
       email: 'credit3@test.com',
       profile: { full_name: 'Cliente Alerta 80%' },
       account_type: 'credit',
+      personal_guaranty_status: 'SIGNED',
       credit_limit: 500, // 80% is 400. Prospective total will be 320 + 100 = 420 (>= 400 and <= 500)
       credit_override: false,
       orders: [
@@ -338,6 +341,7 @@ describe('OrdersService', () => {
       email: 'credit4@test.com',
       profile: { full_name: 'Cliente Bajo Cupo' },
       account_type: 'credit',
+      personal_guaranty_status: 'SIGNED',
       credit_limit: 500, // 80% is 400. Prospective total: 50 + 50 = 100 (< 400)
       credit_override: false,
       orders: [
@@ -370,6 +374,7 @@ describe('OrdersService', () => {
       id: 'user-b2b',
       email: 'b2b-client@example.com',
       account_type: 'credit',
+      personal_guaranty_status: 'SIGNED',
       credit_limit: 1000,
       delivery_fee: 10,
       profile: { full_name: 'Supermercado Central' },
@@ -813,6 +818,7 @@ describe('OrdersService', () => {
       userRepository.findOne.mockResolvedValue({
         id: 'credit-client-43',
         account_type: 'credit',
+        personal_guaranty_status: 'SIGNED',
         credit_limit: 1000,
         orders: [],
         productDiscounts: [],
@@ -908,6 +914,7 @@ describe('OrdersService', () => {
       userRepository.findOne.mockResolvedValue({
         id: 'client-fee-credit',
         account_type: 'credit',
+        personal_guaranty_status: 'SIGNED',
         credit_limit: 1000,
         orders: [],
         productDiscounts: [],
@@ -2710,6 +2717,7 @@ describe('OrdersService', () => {
         id: 'user-check-3',
         email: 'b2b-valid@bakery.com',
         account_type: 'cash',
+        personal_guaranty_status: 'SIGNED',
       });
       productRepository.find.mockResolvedValue([
         { id: 10, name: 'Croissant', price: 50 },
@@ -3103,6 +3111,7 @@ describe('OrdersService', () => {
         id: 'user-admin-order',
         email: 'client@b2b.com',
         account_type: 'credit',
+        personal_guaranty_status: 'SIGNED',
         credit_limit: 10000,
         orders: [],
         productDiscounts: [],
@@ -3709,6 +3718,73 @@ describe('OrdersService', () => {
           'auditor',
         ),
       ).rejects.toThrow('No tienes permiso para modificar esta orden');
+    });
+  });
+
+  describe('TASK-103-05: Personal Guaranty Enforcement for Credit & Check Accounts (§4.9)', () => {
+    it('should reject credit order if personal_guaranty_status is not SIGNED', async () => {
+      userRepository.findOne.mockResolvedValue({
+        id: 'credit-unsigned-user',
+        account_type: 'credit',
+        personal_guaranty_status: 'PENDING',
+        credit_limit: 1000,
+        orders: [],
+        productDiscounts: [],
+      });
+      productRepository.find.mockResolvedValue([{ id: 1, price: 30 }]);
+
+      await expect(
+        service.create('credit-unsigned-user', {
+          items: [{ productId: 1, quantity: 1 }],
+          delivery_type: 'pickup',
+          payment_method: 'credit',
+        }),
+      ).rejects.toThrow('Para operar con crédito comercial, debe suscribir la Garantía Personal (Sección 4.9). Puede continuar su compra seleccionando tarjeta o Zelle.');
+    });
+
+    it('should reject check order if personal_guaranty_status is not SIGNED', async () => {
+      userRepository.findOne.mockResolvedValue({
+        id: 'check-unsigned-user',
+        account_type: 'cash',
+        check_enabled: true,
+        personal_guaranty_status: 'PENDING',
+        orders: [],
+        productDiscounts: [],
+      });
+      productRepository.find.mockResolvedValue([{ id: 1, price: 50 }]);
+
+      await expect(
+        service.create('check-unsigned-user', {
+          items: [{ productId: 1, quantity: 1 }],
+          delivery_type: 'pickup',
+          payment_method: 'check',
+          checkImageUrl: 'https://storage.jhoanes.com/checks/ch-1.jpg',
+        }),
+      ).rejects.toThrow('Para operar con pago con cheque, debe suscribir la Garantía Personal (Sección 4.9). Puede continuar su compra seleccionando tarjeta o Zelle.');
+    });
+
+    it('should allow credit order if personal_guaranty_status is SIGNED', async () => {
+      userRepository.findOne.mockResolvedValue({
+        id: 'credit-signed-user',
+        account_type: 'credit',
+        personal_guaranty_status: 'SIGNED',
+        credit_limit: 1000,
+        orders: [],
+        productDiscounts: [],
+      });
+      productRepository.find.mockResolvedValue([{ id: 1, price: 30 }]);
+
+      const createdOrder = { id: 'order-guaranty-ok', total: 30 };
+      mockManager.create.mockImplementation((entity: any, data: any) => ({ ...createdOrder, ...data }));
+      mockManager.save.mockResolvedValue(createdOrder);
+      service.findOne = jest.fn().mockResolvedValue(createdOrder);
+
+      const result = await service.create('credit-signed-user', {
+        items: [{ productId: 1, quantity: 1 }],
+        delivery_type: 'pickup',
+        payment_method: 'credit',
+      });
+      expect(result.id).toBe('order-guaranty-ok');
     });
   });
 });

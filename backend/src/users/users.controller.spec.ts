@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
+import { LegalDossierService } from '../auth/legal-dossier.service';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -20,6 +21,14 @@ describe('UsersController', () => {
     deleteProductDiscount: jest.fn(),
   };
 
+  const mockLegalDossierService = {
+    generateLegalDossierPdf: jest.fn().mockResolvedValue({
+      buffer: Buffer.from('%PDF-1.4 test'),
+      filename: 'legal-dossier-test.pdf',
+      auditHash: 'test-audit-hash',
+    }),
+  };
+
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
@@ -27,6 +36,10 @@ describe('UsersController', () => {
         {
           provide: UsersService,
           useValue: mockUsersService,
+        },
+        {
+          provide: LegalDossierService,
+          useValue: mockLegalDossierService,
         },
       ],
     }).compile();
@@ -98,6 +111,21 @@ describe('UsersController', () => {
       mockUsersService.deleteProductDiscount.mockResolvedValue(undefined);
       await controller.deleteProductDiscount('123');
       expect(service.deleteProductDiscount).toHaveBeenCalledWith('123');
+    });
+  });
+
+  describe('Legal Dossier', () => {
+    it('should stream generated legal dossier PDF', async () => {
+      const mockRes = {
+        set: jest.fn(),
+        end: jest.fn(),
+      };
+      await controller.downloadLegalDossier('test-user-id', mockRes as any);
+      expect(mockLegalDossierService.generateLegalDossierPdf).toHaveBeenCalledWith('test-user-id');
+      expect(mockRes.set).toHaveBeenCalledWith(expect.objectContaining({
+        'Content-Type': 'application/pdf',
+      }));
+      expect(mockRes.end).toHaveBeenCalled();
     });
   });
 });

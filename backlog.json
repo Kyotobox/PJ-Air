@@ -4,7 +4,7 @@
   "kernel_version": "5.7.3",
   "status": "IN_PROGRESS",
   "current_sprint": "S103",
-  "current_task": "TASK-103-04",
+  "current_task": "TASK-103-06",
   "technical_debt": [
     {
       "id": "DEBT-01",
@@ -215,7 +215,7 @@
         {
           "id": "TASK-103-04",
           "title": "Interceptor modal de re-aceptación de términos y pantalla PERSONAL GUARANTY para clientes existentes",
-          "status": "TODO",
+          "status": "DONE",
           "type": "FRONTEND/CLIENT-GATE",
           "predicted_files": [
             "frontend/components/auth/TermsReacceptanceModal.tsx",
@@ -229,7 +229,7 @@
         {
           "id": "TASK-103-05",
           "title": "Restricción estricta de checkout sin garantía y visor de expediente legal en panel administrativo",
-          "status": "TODO",
+          "status": "DONE",
           "type": "FULLSTACK/GUARANTY-ENFORCEMENT",
           "predicted_files": [
             "backend/src/orders/orders.service.ts",
@@ -243,7 +243,7 @@
         {
           "id": "TASK-103-06",
           "title": "Generación de expediente probatorio PDF con pdf-lib y certificación de despliegue en testing",
-          "status": "TODO",
+          "status": "DONE",
           "type": "FULLSTACK/AUDIT-CERTIFICATION",
           "predicted_files": [
             "backend/src/auth/legal-dossier.service.ts",
@@ -309,7 +309,7 @@
       {
         "id": "TASK-103-04",
         "title": "Interceptor modal de re-aceptación de términos y pantalla PERSONAL GUARANTY para clientes existentes",
-        "status": "TODO",
+        "status": "DONE",
         "type": "FRONTEND/CLIENT-GATE",
         "predicted_files": [
           "frontend/components/auth/TermsReacceptanceModal.tsx",
@@ -323,7 +323,7 @@
       {
         "id": "TASK-103-05",
         "title": "Restricción estricta de checkout sin garantía y visor de expediente legal en panel administrativo",
-        "status": "TODO",
+        "status": "DONE",
         "type": "FULLSTACK/GUARANTY-ENFORCEMENT",
         "predicted_files": [
           "backend/src/orders/orders.service.ts",
@@ -337,7 +337,7 @@
       {
         "id": "TASK-103-06",
         "title": "Generación de expediente probatorio PDF con pdf-lib y certificación de despliegue en testing",
-        "status": "TODO",
+        "status": "DONE",
         "type": "FULLSTACK/AUDIT-CERTIFICATION",
         "predicted_files": [
           "backend/src/auth/legal-dossier.service.ts",

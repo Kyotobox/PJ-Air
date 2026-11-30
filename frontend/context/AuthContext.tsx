@@ -105,12 +105,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 delivery_fee: data?.delivery_fee || 0,
                 productDiscounts: data?.productDiscounts || [],
                 check_enabled: Boolean(data?.check_enabled),
+                account_type: data?.account_type || 'cash',
+                credit_limit: Number(data?.credit_limit || 0),
                 tax_exempt: Boolean(data?.tax_exempt || data?.profile?.tax_exempt),
                 st120_status: data?.st120_status || data?.profile?.st120_status || 'NONE',
                 st120_document_url: data?.st120_document_url || data?.profile?.st120_document_url || null,
                 tax_id: data?.tax_id || data?.profile?.tax_id || null,
                 legal_business_name: data?.legal_business_name || data?.profile?.legal_business_name || null,
                 dba: data?.dba || data?.profile?.dba || null,
+                terms_version: data?.terms_version || data?.profile?.terms_version || null,
+                business_type: data?.business_type || data?.profile?.business_type || null,
+                owner_names: data?.owner_names || data?.profile?.owner_names || null,
+                personal_guaranty_status: data?.personal_guaranty_status || data?.profile?.personal_guaranty_status || 'NOT_REQUIRED',
             });
             setSessionCookies(undefined, liveRole);
         } catch (err: any) {
