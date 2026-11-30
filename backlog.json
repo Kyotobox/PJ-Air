@@ -25,15 +25,6 @@
   ],
   "sprints": [
     {
-      "id": "S100",
-      "name": "Sprint S100: [RECONCILED] Auto-reconciled from git history",
-      "dag_id": "SPRINT-S100-RECONCILED",
-      "status": "COMPLETED",
-      "reconciled_at": "2026-11-20T00:47:20.322026+00:00",
-      "forensic_notes": "Auto-inserted by MultiInstanceReconciler to restore SSSoT continuity (§54).",
-      "tasks": []
-    },
-    {
       "id": "S101",
       "title": "Sprint S101: Blindaje Financiero y Operativo de Órdenes: Anti-Fuga de Flete en Reintentos, Precedencia de Flete Manual, Aislamiento de Store Credit y Adición de Productos en Pedidos Pagados",
       "status": "COMPLETED",
@@ -258,7 +249,7 @@
       ]
     }
   ],
-  "archived_sprints_count": 2,
+  "archived_sprints_count": 102,
   "archive_file": "vault/runtime/backlog_archive.json",
   "active_sprint": {
     "id": "S103",
