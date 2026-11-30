@@ -97,14 +97,14 @@ export class SystemConfigsService implements OnModuleInit {
 
     // Seed default terms_and_conditions_es if not exists or if on legacy version
     const termsEs = await this.repo.findOne({ where: { key: 'terms_and_conditions_es' } });
-    if (!termsEs || !termsEs.value.includes('v2026.11.30')) {
+    if (!termsEs || !termsEs.value.includes('1.7 Responsabilidad personal del firmante')) {
       await this.repo.save({ key: 'terms_and_conditions_es', value: DEFAULT_TERMS_ES_V2026_11_30 });
       console.log('[CONFIG] Seeded/Updated terms_and_conditions_es v2026.11.30');
     }
 
     // Seed default terms_and_conditions_en if not exists or if on legacy version
     const termsEn = await this.repo.findOne({ where: { key: 'terms_and_conditions_en' } });
-    if (!termsEn || !termsEn.value.includes('v2026.11.30')) {
+    if (!termsEn || !termsEn.value.includes('1.7 Personal responsibility of the signer')) {
       await this.repo.save({ key: 'terms_and_conditions_en', value: DEFAULT_TERMS_EN_V2026_11_30 });
       console.log('[CONFIG] Seeded/Updated terms_and_conditions_en v2026.11.30');
     }
