@@ -1,5 +1,6 @@
 import {
-  Controller, Post, Get, Delete, Body, Param, Headers, Req, HttpCode, HttpStatus, UseGuards
+  Controller, Post, Get, Delete, Body, Param, Headers, Req, HttpCode, HttpStatus, UseGuards,
+  UnauthorizedException, ForbiddenException,
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { StripeService } from './stripe.service';
@@ -14,14 +15,26 @@ export class PaymentsController {
     private readonly stripeService: StripeService,
   ) {}
 
+  private resolveAuthorizedUserId(req: any, requestedUserId?: string): string {
+    const authUserId = req?.user?.id;
+    if (!authUserId) {
+      throw new UnauthorizedException('Authenticated user is required');
+    }
+    if (requestedUserId && requestedUserId !== authUserId && req.user?.role !== 'admin') {
+      throw new ForbiddenException('Cannot perform payment operation for another user');
+    }
+    return req.user?.role === 'admin' && requestedUserId ? requestedUserId : authUserId;
+  }
+
   @Post('create-setup-intent')
+  @UseGuards(AuthGuard)
   async createSetupIntentWholesale(
     @Body() body: { customerId?: string; userId?: string; ein?: string; terms_version?: string; metadata?: Record<string, any> },
     @Req() req: any,
   ) {
+    const userId = this.resolveAuthorizedUserId(req, body?.userId);
     let customerId = body?.customerId;
-    const userId = body?.userId || req.user?.id;
-    if (!customerId && userId) {
+    if (!customerId) {
       const customer = await this.paymentsService.getOrCreateCustomer(userId);
       customerId = customer.id;
     }
@@ -35,11 +48,13 @@ export class PaymentsController {
   }
 
   @Post('create-intent')
+  @UseGuards(AuthGuard)
   async createIntent(
     @Body() body: {
       amount: number;
       currency?: string;
       orderId?: string;
+      userId?: string;
       customerEmail?: string;
       description?: string;
       customerId?: string;
@@ -49,13 +64,15 @@ export class PaymentsController {
     },
     @Req() req: any,
   ) {
-    let customerId = body.customerId;
-    if (!customerId && req.user?.id) {
-      const customer = await this.paymentsService.getOrCreateCustomer(req.user.id);
+    const userId = this.resolveAuthorizedUserId(req, body?.userId);
+    let customerId = body?.customerId;
+    if (!customerId) {
+      const customer = await this.paymentsService.getOrCreateCustomer(userId);
       customerId = customer.id;
     }
+    const { userId: _ignoredUserId, ...intentPayload } = body;
     return this.paymentsService.createPaymentIntent({
-      ...body,
+      ...intentPayload,
       customerId,
       customerEmail: body.customerEmail || req.user?.email,
     });
