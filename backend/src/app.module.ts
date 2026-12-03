@@ -56,7 +56,7 @@ import { LegalAgreement } from './auth/legal-agreement.entity';
     ProductsModule,
     OrdersModule,
     AddressesModule,
-    DevtoolsModule,
+    ...(NODE_ENV !== 'production' ? [DevtoolsModule] : []),
     AuthModule,
     SystemConfigsModule,
     AdminActionsModule,
