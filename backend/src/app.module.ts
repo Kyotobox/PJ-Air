@@ -1,4 +1,5 @@
-import { Module, OnModuleInit, Logger } from '@nestjs/common';
+import { Module, OnModuleInit, Logger, Injectable, CanActivate, ExecutionContext, HttpException, HttpStatus } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
 import { DataSource } from 'typeorm';
@@ -43,6 +44,90 @@ import { AdminAuditLog } from './admin-actions/admin-audit-log.entity';
 import { DeliveryIncident } from './orders/entities/delivery-incident.entity';
 import { LegalAgreement } from './auth/legal-agreement.entity';
 
+interface RateLimitEntry {
+  count: number;
+  resetAt: number;
+}
+
+/**
+ * Global in-memory rate-limiting guard applied via APP_GUARD.
+ * Enforces stricter limits on /auth/ endpoints and standard limits elsewhere.
+ */
+@Injectable()
+export class RateLimitGuard implements CanActivate {
+  private readonly store = new Map<string, RateLimitEntry>();
+  private readonly ttlMs: number;
+  private readonly defaultMax: number;
+  private readonly authMax: number;
+
+  constructor() {
+    this.ttlMs = Math.max(1000, Number(process.env.RATE_LIMIT_TTL_MS) || 60_000);
+    this.defaultMax = Math.max(1, Number(process.env.RATE_LIMIT_MAX) || 120);
+    this.authMax = Math.max(1, Number(process.env.RATE_LIMIT_AUTH_MAX) || 20);
+  }
+
+  canActivate(context: ExecutionContext): boolean {
+    if (context.getType() !== 'http') {
+      return true;
+    }
+
+    const req = context.switchToHttp().getRequest();
+    const res = context.switchToHttp().getResponse();
+    const path: string = req.originalUrl || req.url || '';
+    const isAuthRoute = path.includes('/auth/');
+    const limit = isAuthRoute ? this.authMax : this.defaultMax;
+
+    const forwarded = req.headers?.['x-forwarded-for'];
+    const clientIp =
+      (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : undefined) ||
+      req.ip ||
+      req.socket?.remoteAddress ||
+      'unknown';
+
+    const key = `${clientIp}:${isAuthRoute ? 'auth' : 'general'}`;
+    const now = Date.now();
+
+    if (this.store.size > 5000) {
+      for (const [k, v] of this.store.entries()) {
+        if (v.resetAt <= now) {
+          this.store.delete(k);
+        }
+      }
+    }
+
+    let entry = this.store.get(key);
+    if (!entry || entry.resetAt <= now) {
+      entry = { count: 0, resetAt: now + this.ttlMs };
+      this.store.set(key, entry);
+    }
+
+    entry.count += 1;
+    const remaining = Math.max(0, limit - entry.count);
+    const resetSeconds = Math.ceil((entry.resetAt - now) / 1000);
+
+    if (typeof res?.setHeader === 'function') {
+      res.setHeader('X-RateLimit-Limit', String(limit));
+      res.setHeader('X-RateLimit-Remaining', String(remaining));
+      res.setHeader('X-RateLimit-Reset', String(Math.ceil(entry.resetAt / 1000)));
+    }
+
+    if (entry.count > limit) {
+      if (typeof res?.setHeader === 'function') {
+        res.setHeader('Retry-After', String(Math.max(1, resetSeconds)));
+      }
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          message: 'Too many requests. Please try again later.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    return true;
+  }
+}
+
 @Module({
   imports: [
     TypeOrmModule.forRoot({
@@ -73,7 +158,13 @@ import { LegalAgreement } from './auth/legal-agreement.entity';
     BannersModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: RateLimitGuard,
+    },
+  ],
 })
 export class AppModule implements OnModuleInit {
   private readonly logger = new Logger(AppModule.name);

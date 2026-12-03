@@ -10,7 +10,13 @@ set -e
 TESTING_DIR="/var/www/pj-air-testing"
 PROD_DIR="/var/www/pj-air"
 
-echo "=== 1. Verificando aislamiento de entorno ==="
+echo "=== 1. Verificando aislamiento de entorno y secretos ==="
+if [ -z "${JWT_SECRET:-}" ]; then
+    echo "ERROR CRÍTICO: JWT_SECRET no está definido en el entorno. Abortando despliegue."
+    exit 1
+fi
+export JWT_SECRET
+
 mkdir -p "$TESTING_DIR"
 cd "$TESTING_DIR"
 
@@ -41,7 +47,6 @@ fi
 # Inyección mandatoria de variables Google Suite y Runtime
 export GOOGLE_MAPS_KEY="AIzaSyCMfaV6rGZZvsXEqJKWcHCANCUuEwWBc-k"
 export NEXT_PUBLIC_GOOGLE_MAPS_KEY="AIzaSyCMfaV6rGZZvsXEqJKWcHCANCUuEwWBc-k"
-export JWT_SECRET="jhoanes-bakery-super-secret-key-change-in-production"
 export NODE_PATH="$TESTING_DIR/backend/node_modules:$TESTING_DIR/node_modules"
 
 echo "=== 4. Compilando Backend Testing ==="
