@@ -1,7 +1,7 @@
 {
   "project": "pj-air",
-  "version": "5.7.3",
-  "kernel_version": "5.7.3",
+  "version": "5.7.5",
+  "kernel_version": "5.7.5",
   "status": "IN_PROGRESS",
   "current_sprint": "S103",
   "current_task": "TASK-103-06",

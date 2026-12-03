@@ -1,6 +1,6 @@
 # SPRINT S103 - Sprint Activo
 **Objetivo**: Sin objetivo especificado
-**Fecha**: 2026-11-30
+**Fecha**: 2026-12-03
 
 - [x] **TASK-103-01** [TASK] Migración SQLite no destructiva de users y entidad LegalAgreement para registro inmutable de auditoría
 - [x] **TASK-103-02** [TASK] Actualización bilingüe de términos comerciales v2026.11.30 y endpoints de suscripción legal
