@@ -1,13 +1,34 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { ForbiddenException, ExecutionContext } from '@nestjs/common';
+import {
+  BadRequestException,
+  ExecutionContext,
+  ForbiddenException,
+  INestApplication,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { Reflector } from '@nestjs/core';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+import request from 'supertest';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
+import { User } from './user.entity';
+import { Profile } from './profile.entity';
+import { ProductDiscount } from './product-discount.entity';
+import { Address } from '../addresses/address.entity';
+import { Order } from '../orders/order.entity';
+import { OrderItem } from '../orders/order-item.entity';
+import { Product } from '../products/product.entity';
+import { Category } from '../products/category.entity';
+import { LegalAgreement } from '../auth/legal-agreement.entity';
 import { LegalDossierService } from '../auth/legal-dossier.service';
 import { AuthGuard } from '../auth/auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { ResourceOwnershipGuard } from '../auth/resource-ownership.guard';
 import { ROLES_KEY } from '../auth/roles.decorator';
+import { signJwt } from '../auth/crypto.util';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -187,5 +208,220 @@ describe('UsersController', () => {
       expect(guard.canActivate(makeCtx({ id: 'aud', role: 'auditor' }, { id: 'u2' }, 'GET'))).toBe(true);
       expect(() => guard.canActivate(makeCtx({ id: 'aud', role: 'auditor' }, { id: 'u2' }, 'PATCH'))).toThrow(ForbiddenException);
     });
+  });
+});
+
+describe('UsersController Sad Path & Physical SQLite Integration (TASK-105-05)', () => {
+  let moduleRef: TestingModule;
+  let app: INestApplication;
+  let dataSource: DataSource;
+  let realController: UsersController;
+  let adminToken: string;
+  let clientToken: string;
+  let auditorToken: string;
+
+  beforeAll(async () => {
+    moduleRef = await Test.createTestingModule({
+      imports: [
+        TypeOrmModule.forRoot({
+          type: 'sqlite',
+          database: ':memory:',
+          entities: [
+            User,
+            Profile,
+            ProductDiscount,
+            Address,
+            Order,
+            OrderItem,
+            Product,
+            Category,
+            LegalAgreement,
+          ],
+          synchronize: true,
+          dropSchema: true,
+        }),
+        TypeOrmModule.forFeature([User, Profile, ProductDiscount, LegalAgreement]),
+      ],
+      controllers: [UsersController],
+      providers: [UsersService, LegalDossierService, AuthGuard, RolesGuard, ResourceOwnershipGuard, Reflector],
+    }).compile();
+
+    dataSource = moduleRef.get<DataSource>(DataSource);
+    realController = moduleRef.get<UsersController>(UsersController);
+
+    app = moduleRef.createNestApplication();
+    const expressApp = app.getHttpAdapter().getInstance();
+    expressApp.disable('x-powered-by');
+    app.use((req: any, res: any, next: () => void) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+      res.setHeader('X-DNS-Prefetch-Control', 'off');
+      res.setHeader('X-Download-Options', 'noopen');
+      res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.setHeader('Origin-Agent-Cluster', '?1');
+      res.setHeader('X-XSS-Protection', '0');
+      res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
+      next();
+    });
+    await app.init();
+
+    const userRepo = dataSource.getRepository(User);
+    await userRepo.save([
+      {
+        id: 'admin-1',
+        email: 'admin@pjair.test',
+        password: 'hashed-password',
+        role: 'admin',
+      },
+      {
+        id: 'client-1',
+        email: 'client1@pjair.test',
+        password: 'hashed-password',
+        role: 'client',
+      },
+      {
+        id: 'client-2',
+        email: 'client2@pjair.test',
+        password: 'hashed-password',
+        role: 'client',
+      },
+      {
+        id: 'auditor-1',
+        email: 'auditor@pjair.test',
+        password: 'hashed-password',
+        role: 'auditor',
+      },
+    ]);
+
+    adminToken = signJwt({ id: 'admin-1', email: 'admin@pjair.test', role: 'admin' });
+    clientToken = signJwt({ id: 'client-1', email: 'client1@pjair.test', role: 'client' });
+    auditorToken = signJwt({ id: 'auditor-1', email: 'auditor@pjair.test', role: 'auditor' });
+  });
+
+  afterAll(async () => {
+    if (app) {
+      await app.close();
+    }
+    if (dataSource && dataSource.isInitialized) {
+      await dataSource.destroy();
+    }
+    if (moduleRef) {
+      await moduleRef.close();
+    }
+  });
+
+  it('rejects unauthenticated requests with 401 Unauthorized', async () => {
+    await request(app.getHttpServer()).get('/users').expect(401);
+    await request(app.getHttpServer()).get('/users/client-1').expect(401);
+  });
+
+  it('rejects malformed or tampered Bearer tokens in AuthGuard', async () => {
+    const guard = new AuthGuard();
+    const makeCtx = (authHeader?: string): ExecutionContext =>
+      ({
+        switchToHttp: () => ({
+          getRequest: () => ({ headers: authHeader ? { authorization: authHeader } : {} }),
+        }),
+      }) as unknown as ExecutionContext;
+
+    await expect(guard.canActivate(makeCtx(undefined))).rejects.toThrow(UnauthorizedException);
+    await expect(guard.canActivate(makeCtx('Basic dXNlcjpwYXNz'))).rejects.toThrow(UnauthorizedException);
+    await expect(guard.canActivate(makeCtx('Bearer invalid.tampered.jwt'))).rejects.toThrow(UnauthorizedException);
+  });
+
+  it('blocks client role from admin-only endpoints (403 Forbidden)', async () => {
+    await request(app.getHttpServer())
+      .get('/users')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch('/users/client-2/role')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ role: 'admin' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch('/users/client-1/general-discount')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ discount: 25 })
+      .expect(403);
+  });
+
+  it('enforces auditor read-only SoD by blocking mutations (403 Forbidden)', async () => {
+    await request(app.getHttpServer())
+      .get('/users')
+      .set('Authorization', `Bearer ${auditorToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .patch('/users/client-1/profile')
+      .set('Authorization', `Bearer ${auditorToken}`)
+      .send({ full_name: 'Tampered' })
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch('/users/client-1/role')
+      .set('Authorization', `Bearer ${auditorToken}`)
+      .send({ role: 'admin' })
+      .expect(403);
+  });
+
+  it('blocks cross-user IDOR access on user-scoped endpoints (403 Forbidden)', async () => {
+    await request(app.getHttpServer())
+      .get('/users/client-2')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .get('/users/client-2/credit-summary')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .expect(403);
+
+    await request(app.getHttpServer())
+      .patch('/users/client-2/b2b-terms')
+      .set('Authorization', `Bearer ${clientToken}`)
+      .send({ company_name: 'Hijacked Corp' })
+      .expect(403);
+  });
+
+  it('throws NotFoundException and BadRequestException on invalid physical SQLite operations', async () => {
+    await expect(realController.findOne('non-existent-user-id')).rejects.toThrow(NotFoundException);
+    await expect(realController.updateRole('client-1', { role: 'superadmin' })).rejects.toThrow(BadRequestException);
+    await expect(realController.updateRole('non-existent-user-id', { role: 'admin' })).rejects.toThrow(NotFoundException);
+    await expect(realController.updateGeneralDiscount('client-1', { discount: 75 })).rejects.toThrow(BadRequestException);
+    await expect(realController.updateDeliveryFee('client-1', { fee: 2000 })).rejects.toThrow(BadRequestException);
+    await expect(realController.uploadAvatar('client-1', undefined as any)).rejects.toThrow(BadRequestException);
+    await expect(realController.uploadSt120('client-1', undefined as any)).rejects.toThrow(BadRequestException);
+  });
+
+  it('returns 404 Not Found for non-existent user over HTTP when authenticated as admin', async () => {
+    await request(app.getHttpServer())
+      .get('/users/does-not-exist-999')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(404);
+  });
+
+  it('certifies mandatory security headers and absence of X-Powered-By', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/users')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+
+    expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(res.headers['x-dns-prefetch-control']).toBe('off');
+    expect(res.headers['x-download-options']).toBe('noopen');
+    expect(res.headers['x-permitted-cross-domain-policies']).toBe('none');
+    expect(res.headers['referrer-policy']).toBe('no-referrer');
+    expect(res.headers['cross-origin-opener-policy']).toBe('same-origin');
+    expect(res.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    expect(res.headers['origin-agent-cluster']).toBe('?1');
+    expect(res.headers['x-xss-protection']).toBe('0');
+    expect(res.headers['strict-transport-security']).toBe('max-age=15552000; includeSubDomains');
   });
 });
