@@ -14,15 +14,17 @@ const users_controller_1 = require("./users.controller");
 const user_entity_1 = require("./user.entity");
 const profile_entity_1 = require("./profile.entity");
 const product_discount_entity_1 = require("./product-discount.entity");
+const legal_agreement_entity_1 = require("../auth/legal-agreement.entity");
+const legal_dossier_service_1 = require("../auth/legal-dossier.service");
 let UsersModule = class UsersModule {
 };
 exports.UsersModule = UsersModule;
 exports.UsersModule = UsersModule = __decorate([
     (0, common_1.Module)({
-        imports: [typeorm_1.TypeOrmModule.forFeature([user_entity_1.User, profile_entity_1.Profile, product_discount_entity_1.ProductDiscount])],
+        imports: [typeorm_1.TypeOrmModule.forFeature([user_entity_1.User, profile_entity_1.Profile, product_discount_entity_1.ProductDiscount, legal_agreement_entity_1.LegalAgreement])],
         controllers: [users_controller_1.UsersController],
-        providers: [users_service_1.UsersService],
-        exports: [users_service_1.UsersService],
+        providers: [users_service_1.UsersService, legal_dossier_service_1.LegalDossierService],
+        exports: [users_service_1.UsersService, legal_dossier_service_1.LegalDossierService],
     })
 ], UsersModule);
 //# sourceMappingURL=users.module.js.map

@@ -48,6 +48,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.UsersController = void 0;
 const common_1 = require("@nestjs/common");
 const users_service_1 = require("./users.service");
+const legal_dossier_service_1 = require("../auth/legal-dossier.service");
 const platform_express_1 = require("@nestjs/platform-express");
 const multer_1 = require("multer");
 const path_1 = require("path");
@@ -56,10 +57,13 @@ const config_1 = require("../config");
 const auth_guard_1 = require("../auth/auth.guard");
 const roles_guard_1 = require("../auth/roles.guard");
 const roles_decorator_1 = require("../auth/roles.decorator");
+const resource_ownership_guard_1 = require("../auth/resource-ownership.guard");
 let UsersController = class UsersController {
     usersService;
-    constructor(usersService) {
+    legalDossierService;
+    constructor(usersService, legalDossierService) {
         this.usersService = usersService;
+        this.legalDossierService = legalDossierService;
     }
     async findAll() {
         return this.usersService.findAll();
@@ -137,16 +141,28 @@ let UsersController = class UsersController {
     async deleteProductDiscount(discountId) {
         return this.usersService.deleteProductDiscount(discountId);
     }
+    async downloadLegalDossier(id, res) {
+        const { buffer, filename } = await this.legalDossierService.generateLegalDossierPdf(id);
+        res.set({
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': `attachment; filename="${filename}"`,
+            'Content-Length': buffer.length,
+        });
+        res.end(buffer);
+    }
 };
 exports.UsersController = UsersController;
 __decorate([
     (0, common_1.Get)(),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('admin', 'auditor'),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", []),
     __metadata("design:returntype", Promise)
 ], UsersController.prototype, "findAll", null);
 __decorate([
     (0, common_1.Get)(':id'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, resource_ownership_guard_1.ResourceOwnershipGuard),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
@@ -164,6 +180,7 @@ __decorate([
 ], UsersController.prototype, "updateUser", null);
 __decorate([
     (0, common_1.Patch)(':id/profile'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, resource_ownership_guard_1.ResourceOwnershipGuard),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -172,6 +189,7 @@ __decorate([
 ], UsersController.prototype, "updateProfile", null);
 __decorate([
     (0, common_1.Patch)(':id/b2b-terms'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, resource_ownership_guard_1.ResourceOwnershipGuard),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -200,6 +218,7 @@ __decorate([
 ], UsersController.prototype, "approveAccount", null);
 __decorate([
     (0, common_1.Post)(':id/avatar'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, resource_ownership_guard_1.ResourceOwnershipGuard),
     (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('file', {
         storage: (0, multer_1.diskStorage)({
             destination: (req, file, cb) => {
@@ -239,6 +258,7 @@ __decorate([
 ], UsersController.prototype, "uploadAvatar", null);
 __decorate([
     (0, common_1.Post)(':id/st120'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, resource_ownership_guard_1.ResourceOwnershipGuard),
     (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('file', {
         storage: (0, multer_1.diskStorage)({
             destination: (req, file, cb) => {
@@ -279,6 +299,8 @@ __decorate([
 ], UsersController.prototype, "uploadSt120", null);
 __decorate([
     (0, common_1.Patch)(':id/general-discount'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('admin'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -287,6 +309,8 @@ __decorate([
 ], UsersController.prototype, "updateGeneralDiscount", null);
 __decorate([
     (0, common_1.Patch)(':id/delivery-fee'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('admin'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -315,6 +339,7 @@ __decorate([
 ], UsersController.prototype, "updateCredit", null);
 __decorate([
     (0, common_1.Get)(':id/credit-summary'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, resource_ownership_guard_1.ResourceOwnershipGuard),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
@@ -322,6 +347,7 @@ __decorate([
 ], UsersController.prototype, "getCreditSummary", null);
 __decorate([
     (0, common_1.Get)(':id/product-discounts'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, resource_ownership_guard_1.ResourceOwnershipGuard),
     __param(0, (0, common_1.Param)('id')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
@@ -329,6 +355,8 @@ __decorate([
 ], UsersController.prototype, "getProductDiscounts", null);
 __decorate([
     (0, common_1.Post)(':id/product-discounts'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('admin'),
     __param(0, (0, common_1.Param)('id')),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),
@@ -337,13 +365,26 @@ __decorate([
 ], UsersController.prototype, "setProductDiscount", null);
 __decorate([
     (0, common_1.Delete)('product-discounts/:discountId'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('admin'),
     __param(0, (0, common_1.Param)('discountId')),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [String]),
     __metadata("design:returntype", Promise)
 ], UsersController.prototype, "deleteProductDiscount", null);
+__decorate([
+    (0, common_1.Get)(':id/legal-dossier'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('admin'),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Res)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], UsersController.prototype, "downloadLegalDossier", null);
 exports.UsersController = UsersController = __decorate([
     (0, common_1.Controller)(['users', 'api/users']),
-    __metadata("design:paramtypes", [users_service_1.UsersService])
+    __metadata("design:paramtypes", [users_service_1.UsersService,
+        legal_dossier_service_1.LegalDossierService])
 ], UsersController);
 //# sourceMappingURL=users.controller.js.map

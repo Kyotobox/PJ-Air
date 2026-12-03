@@ -56,6 +56,8 @@ const system_config_entity_1 = require("../system-configs/system-config.entity")
 const sms_service_1 = require("../sms/sms.service");
 const mail_service_1 = require("../mail/mail.service");
 const st120_generator_service_1 = require("../tax/st120-generator.service");
+const legal_agreement_entity_1 = require("./legal-agreement.entity");
+const system_configs_service_1 = require("../system-configs/system-configs.service");
 const crypto = __importStar(require("crypto"));
 const crypto_util_1 = require("./crypto.util");
 const firebase_admin_util_1 = require("./firebase-admin.util");
@@ -66,15 +68,17 @@ let AuthService = AuthService_1 = class AuthService {
     smsService;
     addressRepository;
     st120GeneratorService;
+    legalAgreementRepository;
     logger = new common_1.Logger(AuthService_1.name);
     otpStore = new Map();
-    constructor(usersService, systemConfigRepository, mailService, smsService, addressRepository, st120GeneratorService) {
+    constructor(usersService, systemConfigRepository, mailService, smsService, addressRepository, st120GeneratorService, legalAgreementRepository) {
         this.usersService = usersService;
         this.systemConfigRepository = systemConfigRepository;
         this.mailService = mailService;
         this.smsService = smsService;
         this.addressRepository = addressRepository;
         this.st120GeneratorService = st120GeneratorService;
+        this.legalAgreementRepository = legalAgreementRepository;
     }
     async signup(body) {
         const { email, password, full_name, username, phone, company_name, role, phone_verified, idToken, tax_id, st120_declared, business_address, address_lat, address_lng, address_city, address_zip, address_state, facade_image_url, access_code, has_key, key_location, fridge_access_required, notes, delivery_notes, st120_document_url, st120_auto_generate, utm_source, utm_medium, utm_campaign, utm_content, } = body;
@@ -143,6 +147,8 @@ let AuthService = AuthService_1 = class AuthService {
             ...(body.dba ? { dba: body.dba } : {}),
             ...(body.ein ? { ein: body.ein } : {}),
             ...(body.business_address ? { business_address: body.business_address } : {}),
+            ...(body.business_type ? { business_type: body.business_type } : {}),
+            ...(body.owner_names ? { owner_names: body.owner_names } : {}),
             ...(body.signer_name ? { signer_name: body.signer_name } : {}),
             ...(body.signer_title ? { signer_title: body.signer_title } : {}),
             ...(body.signer_phone ? { signer_phone: body.signer_phone } : {}),
@@ -603,6 +609,231 @@ let AuthService = AuthService_1 = class AuthService {
         }
         return { isDistant: false, reason: 'Local address' };
     }
+    getLegalAgreementRepo() {
+        if (this.legalAgreementRepository) {
+            return this.legalAgreementRepository;
+        }
+        const manager = this.usersService?.['userRepository']?.manager;
+        if (manager) {
+            return manager.getRepository(legal_agreement_entity_1.LegalAgreement);
+        }
+        if (this.systemConfigRepository?.manager) {
+            return this.systemConfigRepository.manager.getRepository(legal_agreement_entity_1.LegalAgreement);
+        }
+        throw new common_1.InternalServerErrorException('LegalAgreement repository unavailable');
+    }
+    async acceptUpdatedTerms(userId, dto, clientIp, userAgent) {
+        if (!userId) {
+            throw new common_1.BadRequestException('El ID de usuario es obligatorio');
+        }
+        const user = await this.usersService.findOne(userId);
+        if (!user) {
+            throw new common_1.NotFoundException('Usuario no encontrado');
+        }
+        const businessType = (dto.business_type || '').trim();
+        if (!businessType) {
+            throw new common_1.BadRequestException('El tipo de entidad comercial (business_type) es obligatorio');
+        }
+        const ownerNames = (dto.owner_names || '').trim();
+        if (!ownerNames) {
+            throw new common_1.BadRequestException('Los nombres de los propietarios (owner_names) son obligatorios');
+        }
+        const consentsObj = typeof dto.consents === 'object' && !Array.isArray(dto.consents) ? dto.consents : {};
+        let isAll4Checked = false;
+        if (Array.isArray(dto.consents)) {
+            isAll4Checked = dto.consents.length >= 4 && dto.consents.slice(0, 4).every(Boolean);
+        }
+        else {
+            const c1 = Boolean(dto.terms_consent_1 ?? consentsObj.terms_consent_1 ?? dto.accept_terms ?? consentsObj.accept_terms);
+            const c2 = Boolean(dto.terms_consent_2 ?? consentsObj.terms_consent_2 ?? dto.registered_business ?? consentsObj.registered_business);
+            const c3 = Boolean(dto.terms_consent_3 ?? consentsObj.terms_consent_3 ?? dto.charge_authorization ?? consentsObj.charge_authorization);
+            const c4 = Boolean(dto.terms_consent_4 ?? consentsObj.terms_consent_4 ?? dto.electronic_signature ?? consentsObj.electronic_signature);
+            isAll4Checked = c1 && c2 && c3 && c4;
+        }
+        if (!isAll4Checked) {
+            throw new common_1.BadRequestException('Debes marcar las 4 casillas obligatorias de consentimiento legal');
+        }
+        const signatureText = (dto.signature_text || '').trim();
+        if (!signatureText || signatureText.length < 2) {
+            throw new common_1.BadRequestException('La firma electrónica escrita (signature_text) es obligatoria y debe contener al menos 2 caracteres');
+        }
+        const termsVersion = dto.terms_version || 'v2026.11.30';
+        const signerName = (dto.signer_name || signatureText || user.signer_name || user.profile?.full_name || user.email).trim();
+        const signerTitle = dto.signer_title || user.signer_title || null;
+        const signerPhone = dto.signer_phone || user.signer_phone || user.profile?.phone || null;
+        const signerEmail = (dto.signer_email || user.signer_email || user.email || '').trim().toLowerCase() || null;
+        const effectiveIp = dto.ip_address || clientIp || user.ip_address || '127.0.0.1';
+        const effectiveUserAgent = dto.user_agent || userAgent || null;
+        const legalText = dto.full_legal_text || (dto.locale === 'es' ? system_configs_service_1.DEFAULT_TERMS_ES_V2026_11_30 : system_configs_service_1.DEFAULT_TERMS_EN_V2026_11_30);
+        const consentsJson = JSON.stringify({
+            terms_consent_1: true,
+            terms_consent_2: true,
+            terms_consent_3: true,
+            terms_consent_4: true,
+            ...consentsObj,
+        });
+        const now = new Date();
+        const agreementRepo = this.getLegalAgreementRepo();
+        const agreement = agreementRepo.create({
+            id: crypto.randomUUID ? crypto.randomUUID() : `la-${Date.now()}`,
+            user_id: user.id,
+            agreement_type: 'TERMS_AND_CONDITIONS',
+            terms_version: termsVersion,
+            signer_name: signerName,
+            signer_title: signerTitle,
+            signer_phone: signerPhone,
+            signer_email: signerEmail,
+            business_type: businessType,
+            owner_names: ownerNames,
+            signature_text: signatureText,
+            consents_json: consentsJson,
+            full_legal_text: legalText,
+            ip_address: effectiveIp,
+            user_agent: effectiveUserAgent,
+            signed_at: now,
+            created_at: now,
+        });
+        const savedAgreement = await agreementRepo.save(agreement);
+        user.business_type = businessType;
+        user.owner_names = ownerNames;
+        user.terms_version = termsVersion;
+        user.accepted_at = now;
+        user.signature_text = signatureText;
+        if (signerName)
+            user.signer_name = signerName;
+        if (signerTitle)
+            user.signer_title = signerTitle;
+        if (signerPhone)
+            user.signer_phone = signerPhone;
+        if (signerEmail)
+            user.signer_email = signerEmail;
+        if (effectiveIp)
+            user.ip_address = effectiveIp;
+        if (this.usersService['userRepository']) {
+            await this.usersService['userRepository'].save(user);
+        }
+        else if (typeof this.usersService.updateB2BTerms === 'function') {
+            await this.usersService.updateB2BTerms(user.id, {
+                terms_version: termsVersion,
+                accepted_at: now,
+                signature_text: signatureText,
+                signer_name: signerName,
+                signer_title: signerTitle,
+                signer_phone: signerPhone,
+                signer_email: signerEmail,
+                ip_address: effectiveIp,
+            });
+        }
+        return {
+            success: true,
+            message: 'Términos comerciales actualizados v2026.11.30 aceptados con éxito',
+            agreement: savedAgreement,
+            user: {
+                id: user.id,
+                email: user.email,
+                business_type: user.business_type,
+                owner_names: user.owner_names,
+                terms_version: user.terms_version,
+                accepted_at: user.accepted_at,
+                personal_guaranty_status: user.personal_guaranty_status,
+            },
+        };
+    }
+    async signPersonalGuaranty(userId, dto, clientIp, userAgent) {
+        if (!userId) {
+            throw new common_1.BadRequestException('El ID de usuario es obligatorio');
+        }
+        const user = await this.usersService.findOne(userId);
+        if (!user) {
+            throw new common_1.NotFoundException('Usuario no encontrado');
+        }
+        const guarantorName = (dto.guarantor_name || dto.signer_name || '').trim();
+        if (!guarantorName || guarantorName.length < 2) {
+            throw new common_1.BadRequestException('El nombre completo del garante (guarantor_name) es obligatorio');
+        }
+        const homeAddress = (dto.guarantor_home_address || dto.residential_address || '').trim();
+        if (!homeAddress || homeAddress.length < 5) {
+            throw new common_1.BadRequestException('La dirección residencial del garante (guarantor_home_address) es obligatoria');
+        }
+        const phone = (dto.guarantor_phone || dto.signer_phone || '').trim();
+        if (!phone) {
+            throw new common_1.BadRequestException('El teléfono del garante (guarantor_phone) es obligatorio');
+        }
+        const cleanDigits = phone.replace(/\D/g, '');
+        if (cleanDigits.length < 10 || cleanDigits.length > 15) {
+            throw new common_1.BadRequestException('El teléfono del garante debe contener entre 10 y 15 dígitos válidos');
+        }
+        const email = (dto.guarantor_email || dto.signer_email || '').trim().toLowerCase();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!email || !emailRegex.test(email)) {
+            throw new common_1.BadRequestException('El correo electrónico del garante (guarantor_email) es inválido o está vacío');
+        }
+        const clause49Consent = Boolean(dto.clause_4_9_consent ??
+            dto.personal_guaranty_clause_4_9 ??
+            dto.consents?.personal_guaranty_clause_4_9 ??
+            dto.consents?.clause_4_9);
+        if (!clause49Consent) {
+            throw new common_1.BadRequestException('Debes aceptar expresamente la cláusula 4.9 de Garantía Personal');
+        }
+        const signatureText = (dto.signature_text || '').trim();
+        if (!signatureText || signatureText.length < 2) {
+            throw new common_1.BadRequestException('La firma electrónica del garante es obligatoria');
+        }
+        const termsVersion = dto.terms_version || 'v2026.11.30';
+        const effectiveIp = dto.ip_address || clientIp || user.ip_address || '127.0.0.1';
+        const effectiveUserAgent = dto.user_agent || userAgent || null;
+        const legalText = dto.full_legal_text || this.getPersonalGuarantyClauseText(dto.locale || 'en');
+        const consentsJson = JSON.stringify({
+            personal_guaranty_clause_4_9: true,
+            ...(dto.consents || {}),
+        });
+        const now = new Date();
+        const agreementRepo = this.getLegalAgreementRepo();
+        const agreement = agreementRepo.create({
+            id: crypto.randomUUID ? crypto.randomUUID() : `la-${Date.now()}`,
+            user_id: user.id,
+            agreement_type: 'PERSONAL_GUARANTY',
+            terms_version: termsVersion,
+            signer_name: guarantorName,
+            signer_title: dto.signer_title || 'Personal Guarantor',
+            signer_phone: phone,
+            signer_email: email,
+            guarantor_home_address: homeAddress,
+            business_type: user.business_type || dto.business_type || null,
+            owner_names: user.owner_names || dto.owner_names || null,
+            signature_text: signatureText,
+            consents_json: consentsJson,
+            full_legal_text: legalText,
+            ip_address: effectiveIp,
+            user_agent: effectiveUserAgent,
+            signed_at: now,
+            created_at: now,
+        });
+        const savedAgreement = await agreementRepo.save(agreement);
+        user.personal_guaranty_status = 'SIGNED';
+        if (this.usersService['userRepository']) {
+            await this.usersService['userRepository'].save(user);
+        }
+        else if (typeof this.usersService.updateUser === 'function') {
+            await this.usersService.updateUser(user.id, { personal_guaranty_status: 'SIGNED' });
+        }
+        return {
+            success: true,
+            message: 'Garantía Personal (Personal Guaranty Clause 4.9) suscrita exitosamente',
+            agreement: savedAgreement,
+            user: {
+                id: user.id,
+                email: user.email,
+                personal_guaranty_status: user.personal_guaranty_status,
+            },
+        };
+    }
+    getPersonalGuarantyClauseText(locale = 'en') {
+        if (locale === 'es') {
+            return `4.9 Garantía Personal de Obligaciones Comerciales: A fin de inducir a Jhoanes Wholesale a otorgar crédito comercial y aceptar modalidades de pago diferido (incluyendo términos de crédito comercial y pago con cheque), el garante individual abajo firmante garantiza de manera incondicional, irrevocable y personal a Jhoanes Wholesale el pago puntual e íntegro de todas las obligaciones, deudas y pasivos presentes y futuros del Cliente derivados de o relacionados con estos Términos Comerciales. El Garante renuncia a la notificación de aceptación, requerimiento, protesto o avisos de mora, y reconoce que esta garantía constituye una fianza de pago directa, ilimitada y continua, y no una mera garantía de cobro.`;
+        }
+        return `4.9 Personal Guaranty of Business Obligations: To induce Jhoanes Wholesale to extend commercial credit and accept deferred payment methods (including commercial credit terms and payment by check), the undersigned individual guarantor hereby unconditionally, irrevocably, and personally guarantees to Jhoanes Wholesale the full and punctual payment and performance of all present and future debts, liabilities, and obligations of the Customer arising under or in connection with these Commercial Terms. The Guarantor waives notice of acceptance, presentment, demand, protest, and notices of non-payment or default, and agrees that this guaranty constitutes an absolute and continuing guaranty of payment and not merely of collection.`;
+    }
 };
 exports.AuthService = AuthService;
 exports.AuthService = AuthService = AuthService_1 = __decorate([
@@ -613,11 +844,14 @@ exports.AuthService = AuthService = AuthService_1 = __decorate([
     __param(4, (0, common_1.Optional)()),
     __param(4, (0, typeorm_1.InjectRepository)(address_entity_1.Address)),
     __param(5, (0, common_1.Optional)()),
+    __param(6, (0, common_1.Optional)()),
+    __param(6, (0, typeorm_1.InjectRepository)(legal_agreement_entity_1.LegalAgreement)),
     __metadata("design:paramtypes", [users_service_1.UsersService,
         typeorm_2.Repository,
         mail_service_1.MailService,
         sms_service_1.SmsService,
         typeorm_2.Repository,
-        st120_generator_service_1.St120GeneratorService])
+        st120_generator_service_1.St120GeneratorService,
+        typeorm_2.Repository])
 ], AuthService);
 //# sourceMappingURL=auth.service.js.map

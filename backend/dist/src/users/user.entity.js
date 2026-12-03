@@ -15,6 +15,7 @@ const address_entity_1 = require("../addresses/address.entity");
 const order_entity_1 = require("../orders/order.entity");
 const product_discount_entity_1 = require("./product-discount.entity");
 const profile_entity_1 = require("./profile.entity");
+const legal_agreement_entity_1 = require("../auth/legal-agreement.entity");
 let User = class User {
     id;
     email;
@@ -63,6 +64,10 @@ let User = class User {
     utm_campaign;
     utm_content;
     account_status;
+    business_type;
+    owner_names;
+    personal_guaranty_status;
+    legalAgreements;
     productDiscounts;
 };
 exports.User = User;
@@ -219,11 +224,11 @@ __decorate([
     __metadata("design:type", Boolean)
 ], User.prototype, "is_active", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'varchar', nullable: true }),
+    (0, typeorm_1.Column)({ type: 'varchar', nullable: true, select: false }),
     __metadata("design:type", Object)
 ], User.prototype, "reset_password_token", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ type: 'datetime', nullable: true }),
+    (0, typeorm_1.Column)({ type: 'datetime', nullable: true, select: false }),
     __metadata("design:type", Object)
 ], User.prototype, "reset_password_expires", void 0);
 __decorate([
@@ -254,6 +259,22 @@ __decorate([
     (0, typeorm_1.Column)({ type: 'varchar', length: 30, default: 'APPROVED' }),
     __metadata("design:type", String)
 ], User.prototype, "account_status", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'varchar', nullable: true }),
+    __metadata("design:type", Object)
+], User.prototype, "business_type", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], User.prototype, "owner_names", void 0);
+__decorate([
+    (0, typeorm_1.Column)({ type: 'varchar', default: 'NOT_REQUIRED' }),
+    __metadata("design:type", String)
+], User.prototype, "personal_guaranty_status", void 0);
+__decorate([
+    (0, typeorm_1.OneToMany)(() => legal_agreement_entity_1.LegalAgreement, (la) => la.user),
+    __metadata("design:type", Array)
+], User.prototype, "legalAgreements", void 0);
 __decorate([
     (0, typeorm_1.OneToMany)(() => product_discount_entity_1.ProductDiscount, (pd) => pd.user),
     __metadata("design:type", Array)

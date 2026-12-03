@@ -18,10 +18,9 @@ let ResourceOwnershipGuard = class ResourceOwnershipGuard {
         if (user.role === 'admin' || (user.role === 'auditor' && (request.method || 'GET').toUpperCase() === 'GET')) {
             return true;
         }
-        if (request.params && request.params.userId) {
-            if (request.params.userId !== user.id) {
-                throw new common_1.ForbiddenException('Cannot access resources belonging to other users');
-            }
+        const targetUserId = request.params?.userId ?? request.params?.id;
+        if (targetUserId && targetUserId !== user.id) {
+            throw new common_1.ForbiddenException('Cannot access resources belonging to other users');
         }
         return true;
     }

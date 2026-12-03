@@ -5,6 +5,8 @@ import { SystemConfig } from '../system-configs/system-config.entity';
 import { SmsService } from '../sms/sms.service';
 import { MailService } from '../mail/mail.service';
 import { St120GeneratorService } from '../tax/st120-generator.service';
+import { LegalAgreement } from './legal-agreement.entity';
+import { AcceptUpdatedTermsDto, SignPersonalGuarantyDto } from './dto/accept-terms.dto';
 export declare class AuthService {
     private usersService;
     private systemConfigRepository;
@@ -12,9 +14,10 @@ export declare class AuthService {
     private smsService?;
     private addressRepository?;
     private st120GeneratorService?;
+    private legalAgreementRepository?;
     private readonly logger;
     private otpStore;
-    constructor(usersService: UsersService, systemConfigRepository: Repository<SystemConfig>, mailService?: MailService | undefined, smsService?: SmsService | undefined, addressRepository?: Repository<Address> | undefined, st120GeneratorService?: St120GeneratorService | undefined);
+    constructor(usersService: UsersService, systemConfigRepository: Repository<SystemConfig>, mailService?: MailService | undefined, smsService?: SmsService | undefined, addressRepository?: Repository<Address> | undefined, st120GeneratorService?: St120GeneratorService | undefined, legalAgreementRepository?: Repository<LegalAgreement> | undefined);
     signup(body: any): Promise<{
         address?: Address | undefined;
         message: string;
@@ -151,4 +154,30 @@ export declare class AuthService {
         miles?: number;
         reason?: string;
     };
+    private getLegalAgreementRepo;
+    acceptUpdatedTerms(userId: string, dto: AcceptUpdatedTermsDto, clientIp?: string, userAgent?: string): Promise<{
+        success: boolean;
+        message: string;
+        agreement: LegalAgreement;
+        user: {
+            id: string;
+            email: string;
+            business_type: string;
+            owner_names: string;
+            terms_version: string;
+            accepted_at: Date;
+            personal_guaranty_status: string;
+        };
+    }>;
+    signPersonalGuaranty(userId: string, dto: SignPersonalGuarantyDto, clientIp?: string, userAgent?: string): Promise<{
+        success: boolean;
+        message: string;
+        agreement: LegalAgreement;
+        user: {
+            id: string;
+            email: string;
+            personal_guaranty_status: string;
+        };
+    }>;
+    private getPersonalGuarantyClauseText;
 }

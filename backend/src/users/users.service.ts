@@ -145,9 +145,11 @@ export class UsersService {
   }
 
   async findByResetPasswordToken(token: string): Promise<User | null> {
-    return this.userRepository.findOne({
-      where: { reset_password_token: token },
-    });
+    return this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.reset_password_expires')
+      .where('user.reset_password_token = :token', { token })
+      .getOne();
   }
 
   async clearResetPasswordToken(userId: string): Promise<void> {

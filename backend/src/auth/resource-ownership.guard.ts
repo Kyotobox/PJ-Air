@@ -15,11 +15,10 @@ export class ResourceOwnershipGuard implements CanActivate {
       return true;
     }
 
-    // Check param userId if present
-    if (request.params && request.params.userId) {
-      if (request.params.userId !== user.id) {
-        throw new ForbiddenException('Cannot access resources belonging to other users');
-      }
+    // Check param userId or id if present
+    const targetUserId = request.params?.userId ?? request.params?.id;
+    if (targetUserId && targetUserId !== user.id) {
+      throw new ForbiddenException('Cannot access resources belonging to other users');
     }
 
     return true;

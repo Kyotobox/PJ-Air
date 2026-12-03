@@ -3,8 +3,8 @@
   "version": "5.7.5",
   "kernel_version": "5.7.5",
   "status": "IN_PROGRESS",
-  "current_sprint": "S103",
-  "current_task": "TASK-103-06",
+  "current_sprint": "S104",
+  "current_task": "TASK-104-01",
   "technical_debt": [
     {
       "id": "DEBT-01",
@@ -24,55 +24,6 @@
     }
   ],
   "sprints": [
-    {
-      "id": "S101",
-      "title": "Sprint S101: Blindaje Financiero y Operativo de Órdenes: Anti-Fuga de Flete en Reintentos, Precedencia de Flete Manual, Aislamiento de Store Credit y Adición de Productos en Pedidos Pagados",
-      "status": "COMPLETED",
-      "tasks": [
-        {
-          "id": "TASK-101-01",
-          "title": "Blindaje de regla de flete complementario ($0.00) contra reintentos de checkout en orders.service.ts",
-          "status": "DONE",
-          "type": "BACKEND/FREIGHT-LEAK",
-          "veracity_hash": null
-        },
-        {
-          "id": "TASK-101-02",
-          "title": "Precedencia de flete manual admin sobre tarifa de perfil VIP en orders.service.ts y /admin/orders/new",
-          "status": "DONE",
-          "type": "BACKEND/ADMIN-FREIGHT",
-          "veracity_hash": null
-        },
-        {
-          "id": "TASK-101-03",
-          "title": "Aislamiento estricto de Store Credit en ajustes de orden e incidencias en delivery-incidents.service.ts y orders.service.ts",
-          "status": "DONE",
-          "type": "BACKEND/STORE-CREDIT",
-          "veracity_hash": null
-        },
-        {
-          "id": "TASK-101-04",
-          "title": "Soporte de adición de nuevos SKUs en órdenes preexistentes y cobro de delta en expediente admin",
-          "status": "DONE",
-          "type": "FULLSTACK/ORDER-ITEMS",
-          "veracity_hash": null
-        },
-        {
-          "id": "TASK-101-05",
-          "title": "Widget de auditoría y trazabilidad de liquidación / flete en detalle de orden (/admin/orders/[id]/page.tsx)",
-          "status": "DONE",
-          "type": "FRONTEND/AUDIT-UI",
-          "veracity_hash": null
-        },
-        {
-          "id": "TASK-101-06",
-          "title": "Suite de pruebas automatizadas con Sad Paths (§6), build limpio y certificación de sprint",
-          "status": "DONE",
-          "type": "TEST/CERTIFICATION",
-          "veracity_hash": null
-        }
-      ]
-    },
     {
       "id": "S102",
       "title": "Sprint S102: Auditoría Global Omnipresente (Read-Only SoD), Paginación de Órdenes y Prevalencia de Admin",
@@ -160,7 +111,7 @@
     {
       "id": "S103",
       "title": "Sprint S103: Blindaje de Términos Comerciales v2026.11.30, Garantía Personal B2B, Re-Aceptación Obligatoria y Expediente Probatorio PDF",
-      "status": "IN_PROGRESS",
+      "status": "COMPLETED",
       "tasks": [
         {
           "id": "TASK-103-01",
@@ -247,9 +198,72 @@
           "veracity_hash": null
         }
       ]
+    },
+    {
+      "id": "S104",
+      "title": "Sprint S104: Hotfix Crítico de Seguridad (/api/users, Sanitización de Tokens, Controladores Hermanos) y Cierre de Brechas",
+      "status": "IN_PROGRESS",
+      "tasks": [
+        {
+          "id": "TASK-104-01",
+          "title": "Blindaje de endpoints en UsersController y CategoriesController con AuthGuard, RolesGuard y ResourceOwnershipGuard",
+          "status": "DONE",
+          "type": "BACKEND/SECURITY",
+          "predicted_files": [
+            "backend/src/users/users.controller.ts",
+            "backend/src/auth/resource-ownership.guard.ts",
+            "backend/src/products/categories.controller.ts"
+          ],
+          "detail_doc": "Proteger GET /api/users (admin/auditor), endpoints administrativos de descuentos/tarifas (admin) y endpoints por :id (AuthGuard + ResourceOwnershipGuard) en UsersController. Proteger mutaciones de CategoriesController con AuthGuard + RolesGuard(admin).",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-104-02",
+          "title": "Sanitización de User entity (select: false en reset_password_token y reset_password_expires) y ajuste en UsersService",
+          "status": "DONE",
+          "type": "BACKEND/SECURITY",
+          "predicted_files": [
+            "backend/src/users/user.entity.ts",
+            "backend/src/users/users.service.ts"
+          ],
+          "detail_doc": "Marcar reset_password_token y reset_password_expires con select: false en User entity y asegurar que findByResetPasswordToken seleccione reset_password_expires explícitamente sin exponer tokens en findAll/findOne.",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-104-03",
+          "title": "Suite de pruebas unitarias de seguridad (Sad Paths 401/403 y ownership) y build limpio",
+          "status": "DONE",
+          "type": "TEST/SECURITY",
+          "predicted_files": [
+            "backend/src/users/users.controller.spec.ts"
+          ],
+          "detail_doc": "Verificar metadatos de guards/roles en UsersController y reglas de ownership en ResourceOwnershipGuard, ejecutando suite Jest del backend.",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-104-04",
+          "title": "Invalidación de tokens activos de recuperación en BD y despliegue del hotfix en testing y producción",
+          "status": "IN_PROGRESS",
+          "type": "OPS/DEPLOY",
+          "predicted_files": [
+            "deploy-testing.sh"
+          ],
+          "detail_doc": "Limpiar reset_password_token y reset_password_expires en SQLite de testing y producción, desplegar backend compilado y verificar HTTP 401 en /api/users sin sesión."
+        },
+        {
+          "id": "TASK-104-05",
+          "title": "Validación de cierre de brechas de dropzone e higiene del búnker",
+          "status": "TODO",
+          "type": "OPS/HYGIENE",
+          "predicted_files": [
+            "dropzone/"
+          ],
+          "detail_doc": "Verificar en producción calendario dinámico de entregas, Meta Pixel, Stripe Invoice y limpiar dropzone/."
+        }
+      ]
     }
   ],
-  "archived_sprints_count": 102,
+  "archived_sprints_count": 103,
   "archive_file": "vault/runtime/backlog_archive.json",
   "active_sprint": {
     "id": "S103",

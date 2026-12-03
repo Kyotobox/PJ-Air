@@ -1,7 +1,9 @@
 import { UsersService } from './users.service';
+import { LegalDossierService } from '../auth/legal-dossier.service';
 export declare class UsersController {
     private readonly usersService;
-    constructor(usersService: UsersService);
+    private readonly legalDossierService;
+    constructor(usersService: UsersService, legalDossierService: LegalDossierService);
     findAll(): Promise<import("./user.entity").User[]>;
     findOne(id: string): Promise<import("./user.entity").User>;
     updateUser(id: string, data: any): Promise<import("./user.entity").User>;
@@ -42,6 +44,7 @@ export declare class UsersController {
         ach_enabled: boolean;
         zelle_enabled: boolean;
         free_delivery_enabled: boolean;
+        personal_guaranty_status: string;
         used_credit: number;
         available_credit: number;
         is_overdraft: boolean;
@@ -55,4 +58,5 @@ export declare class UsersController {
         special_price?: number;
     }): Promise<import("./product-discount.entity").ProductDiscount>;
     deleteProductDiscount(discountId: string): Promise<void>;
+    downloadLegalDossier(id: string, res: any): Promise<void>;
 }

@@ -1,7 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { ForbiddenException, ExecutionContext } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 import { LegalDossierService } from '../auth/legal-dossier.service';
+import { AuthGuard } from '../auth/auth.guard';
+import { RolesGuard } from '../auth/roles.guard';
+import { ResourceOwnershipGuard } from '../auth/resource-ownership.guard';
+import { ROLES_KEY } from '../auth/roles.decorator';
 
 describe('UsersController', () => {
   let controller: UsersController;
@@ -126,6 +132,60 @@ describe('UsersController', () => {
         'Content-Type': 'application/pdf',
       }));
       expect(mockRes.end).toHaveBeenCalled();
+    });
+  });
+
+  describe('Security Guards & Ownership (TASK-104-03)', () => {
+    it('should protect findAll with AuthGuard, RolesGuard and roles [admin, auditor]', () => {
+      const guards = Reflect.getMetadata(GUARDS_METADATA, UsersController.prototype.findAll);
+      const roles = Reflect.getMetadata(ROLES_KEY, UsersController.prototype.findAll);
+      expect(guards).toEqual([AuthGuard, RolesGuard]);
+      expect(roles).toEqual(['admin', 'auditor']);
+    });
+
+    it('should protect admin discount/fee endpoints with AuthGuard, RolesGuard and role [admin]', () => {
+      const adminMethods = [
+        UsersController.prototype.updateGeneralDiscount,
+        UsersController.prototype.updateDeliveryFee,
+        UsersController.prototype.setProductDiscount,
+        UsersController.prototype.deleteProductDiscount,
+      ];
+      for (const method of adminMethods) {
+        expect(Reflect.getMetadata(GUARDS_METADATA, method)).toEqual([AuthGuard, RolesGuard]);
+        expect(Reflect.getMetadata(ROLES_KEY, method)).toEqual(['admin']);
+      }
+    });
+
+    it('should protect user-scoped endpoints with AuthGuard and ResourceOwnershipGuard', () => {
+      const scopedMethods = [
+        UsersController.prototype.findOne,
+        UsersController.prototype.updateProfile,
+        UsersController.prototype.updateB2BTerms,
+        UsersController.prototype.uploadAvatar,
+        UsersController.prototype.uploadSt120,
+        UsersController.prototype.getCreditSummary,
+        UsersController.prototype.getProductDiscounts,
+      ];
+      for (const method of scopedMethods) {
+        expect(Reflect.getMetadata(GUARDS_METADATA, method)).toEqual([AuthGuard, ResourceOwnershipGuard]);
+      }
+    });
+
+    it('ResourceOwnershipGuard should block cross-user access for clients and allow own id or admin', () => {
+      const guard = new ResourceOwnershipGuard();
+      const makeCtx = (user: any, params: any, method = 'GET'): ExecutionContext =>
+        ({
+          switchToHttp: () => ({
+            getRequest: () => ({ user, params, method }),
+          }),
+        }) as unknown as ExecutionContext;
+
+      expect(() => guard.canActivate(makeCtx(undefined, { id: 'u1' }))).toThrow(ForbiddenException);
+      expect(guard.canActivate(makeCtx({ id: 'u1', role: 'client' }, { id: 'u1' }))).toBe(true);
+      expect(() => guard.canActivate(makeCtx({ id: 'u1', role: 'client' }, { id: 'u2' }))).toThrow(ForbiddenException);
+      expect(guard.canActivate(makeCtx({ id: 'adm', role: 'admin' }, { id: 'u2' }, 'PATCH'))).toBe(true);
+      expect(guard.canActivate(makeCtx({ id: 'aud', role: 'auditor' }, { id: 'u2' }, 'GET'))).toBe(true);
+      expect(() => guard.canActivate(makeCtx({ id: 'aud', role: 'auditor' }, { id: 'u2' }, 'PATCH'))).toThrow(ForbiddenException);
     });
   });
 });

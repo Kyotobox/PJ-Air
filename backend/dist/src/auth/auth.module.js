@@ -20,6 +20,7 @@ const mail_module_1 = require("../mail/mail.module");
 const tax_module_1 = require("../tax/tax.module");
 const system_config_entity_1 = require("../system-configs/system-config.entity");
 const address_entity_1 = require("../addresses/address.entity");
+const legal_agreement_entity_1 = require("./legal-agreement.entity");
 let AuthModule = class AuthModule {
 };
 exports.AuthModule = AuthModule;
@@ -30,11 +31,11 @@ exports.AuthModule = AuthModule = __decorate([
             sms_module_1.SmsModule,
             mail_module_1.MailModule,
             tax_module_1.TaxModule,
-            typeorm_1.TypeOrmModule.forFeature([system_config_entity_1.SystemConfig, address_entity_1.Address]),
+            typeorm_1.TypeOrmModule.forFeature([system_config_entity_1.SystemConfig, address_entity_1.Address, legal_agreement_entity_1.LegalAgreement]),
         ],
         providers: [auth_service_1.AuthService, auth_guard_1.AuthGuard, roles_guard_1.RolesGuard, core_1.Reflector],
         controllers: [auth_controller_1.AuthController],
-        exports: [auth_service_1.AuthService, auth_guard_1.AuthGuard, roles_guard_1.RolesGuard, core_1.Reflector],
+        exports: [auth_service_1.AuthService, auth_guard_1.AuthGuard, roles_guard_1.RolesGuard, core_1.Reflector, typeorm_1.TypeOrmModule],
     })
 ], AuthModule);
 //# sourceMappingURL=auth.module.js.map

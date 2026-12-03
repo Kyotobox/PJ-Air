@@ -2,6 +2,7 @@ import { Address } from '../addresses/address.entity';
 import { Order } from '../orders/order.entity';
 import { ProductDiscount } from './product-discount.entity';
 import { Profile } from './profile.entity';
+import { LegalAgreement } from '../auth/legal-agreement.entity';
 export type UserRole = 'client' | 'admin' | 'delivery' | 'produccion' | 'auditor';
 export declare class User {
     id: string;
@@ -51,5 +52,9 @@ export declare class User {
     utm_campaign?: string | null;
     utm_content?: string | null;
     account_status: string;
+    business_type?: string | null;
+    owner_names?: string | null;
+    personal_guaranty_status: string;
+    legalAgreements: LegalAgreement[];
     productDiscounts: ProductDiscount[];
 }

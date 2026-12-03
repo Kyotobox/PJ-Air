@@ -34,6 +34,7 @@ export declare class UsersService {
         ach_enabled?: boolean;
         zelle_enabled?: boolean;
         free_delivery_enabled?: boolean;
+        personal_guaranty_status?: string;
     }): Promise<User>;
     getUserCreditSummary(userId: string): Promise<{
         account_type: 'cash' | 'credit';
@@ -43,6 +44,7 @@ export declare class UsersService {
         ach_enabled: boolean;
         zelle_enabled: boolean;
         free_delivery_enabled: boolean;
+        personal_guaranty_status: string;
         used_credit: number;
         available_credit: number;
         is_overdraft: boolean;

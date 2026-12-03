@@ -9,6 +9,7 @@ import { UPLOAD_PATH } from '../config';
 import { AuthGuard } from '../auth/auth.guard';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
+import { ResourceOwnershipGuard } from '../auth/resource-ownership.guard';
 
 @Controller(['users', 'api/users'])
 export class UsersController {
@@ -18,11 +19,14 @@ export class UsersController {
   ) {}
 
   @Get()
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('admin', 'auditor')
   async findAll() {
     return this.usersService.findAll();
   }
 
   @Get(':id')
+  @UseGuards(AuthGuard, ResourceOwnershipGuard)
   async findOne(@Param('id') id: string) {
     return this.usersService.findOne(id);
   }
@@ -35,11 +39,13 @@ export class UsersController {
   }
 
   @Patch(':id/profile')
+  @UseGuards(AuthGuard, ResourceOwnershipGuard)
   async updateProfile(@Param('id') id: string, @Body() profileData: any) {
     return this.usersService.updateProfile(id, profileData);
   }
 
   @Patch(':id/b2b-terms')
+  @UseGuards(AuthGuard, ResourceOwnershipGuard)
   async updateB2BTerms(@Param('id') id: string, @Body() data: any) {
     return this.usersService.updateB2BTerms(id, data);
   }
@@ -59,6 +65,7 @@ export class UsersController {
   }
 
   @Post(':id/avatar')
+  @UseGuards(AuthGuard, ResourceOwnershipGuard)
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({
@@ -116,6 +123,7 @@ export class UsersController {
   }
 
   @Post(':id/st120')
+  @UseGuards(AuthGuard, ResourceOwnershipGuard)
   @UseInterceptors(
     FileInterceptor('file', {
       storage: diskStorage({
@@ -164,11 +172,15 @@ export class UsersController {
   }
 
   @Patch(':id/general-discount')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('admin')
   async updateGeneralDiscount(@Param('id') id: string, @Body() body: { discount: number }) {
     return this.usersService.updateGeneralDiscount(id, body.discount);
   }
 
   @Patch(':id/delivery-fee')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('admin')
   async updateDeliveryFee(@Param('id') id: string, @Body() body: { fee: number }) {
     return this.usersService.updateDeliveryFee(id, body.fee);
   }
@@ -192,16 +204,20 @@ export class UsersController {
   }
 
   @Get(':id/credit-summary')
+  @UseGuards(AuthGuard, ResourceOwnershipGuard)
   async getCreditSummary(@Param('id') id: string) {
     return this.usersService.getUserCreditSummary(id);
   }
 
   @Get(':id/product-discounts')
+  @UseGuards(AuthGuard, ResourceOwnershipGuard)
   async getProductDiscounts(@Param('id') id: string) {
     return this.usersService.getProductDiscounts(id);
   }
 
   @Post(':id/product-discounts')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('admin')
   async setProductDiscount(@Param('id') id: string, @Body() body: { productId: number; discount_percentage?: number; special_price?: number }) {
     return this.usersService.setProductDiscount(id, body.productId, {
       discount_percentage: body.discount_percentage,
@@ -210,6 +226,8 @@ export class UsersController {
   }
 
   @Delete('product-discounts/:discountId')
+  @UseGuards(AuthGuard, RolesGuard)
+  @Roles('admin')
   async deleteProductDiscount(@Param('discountId') discountId: string) {
     return this.usersService.deleteProductDiscount(discountId);
   }

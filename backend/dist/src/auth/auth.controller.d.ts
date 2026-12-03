@@ -1,4 +1,5 @@
 import { AuthService } from './auth.service';
+import { AcceptUpdatedTermsDto, SignPersonalGuarantyDto } from './dto/accept-terms.dto';
 export declare class AuthController {
     private authService;
     constructor(authService: AuthService);
@@ -96,5 +97,29 @@ export declare class AuthController {
         success: boolean;
         idToken: string;
         phone: string;
+    }>;
+    acceptUpdatedTerms(req: any, body: AcceptUpdatedTermsDto): Promise<{
+        success: boolean;
+        message: string;
+        agreement: import("./legal-agreement.entity").LegalAgreement;
+        user: {
+            id: string;
+            email: string;
+            business_type: string;
+            owner_names: string;
+            terms_version: string;
+            accepted_at: Date;
+            personal_guaranty_status: string;
+        };
+    }>;
+    signPersonalGuaranty(req: any, body: SignPersonalGuarantyDto): Promise<{
+        success: boolean;
+        message: string;
+        agreement: import("./legal-agreement.entity").LegalAgreement;
+        user: {
+            id: string;
+            email: string;
+            personal_guaranty_status: string;
+        };
     }>;
 }

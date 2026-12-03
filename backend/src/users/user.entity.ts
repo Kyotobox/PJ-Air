@@ -123,10 +123,10 @@ export class User {
   @Column({ type: 'boolean', default: true })
   is_active: boolean;
 
-  @Column({ type: 'varchar', nullable: true })
+  @Column({ type: 'varchar', nullable: true, select: false })
   reset_password_token?: string | null;
 
-  @Column({ type: 'datetime', nullable: true })
+  @Column({ type: 'datetime', nullable: true, select: false })
   reset_password_expires?: Date | null;
 
   @Column('decimal', { precision: 10, scale: 2, default: 0 })

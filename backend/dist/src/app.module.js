@@ -52,6 +52,7 @@ const banner_entity_1 = require("./banners/banner.entity");
 const address_geocache_entity_1 = require("./addresses/address-geocache.entity");
 const admin_audit_log_entity_1 = require("./admin-actions/admin-audit-log.entity");
 const delivery_incident_entity_1 = require("./orders/entities/delivery-incident.entity");
+const legal_agreement_entity_1 = require("./auth/legal-agreement.entity");
 let AppModule = AppModule_1 = class AppModule {
     dataSource;
     logger = new common_1.Logger(AppModule_1.name);
@@ -194,6 +195,15 @@ let AppModule = AppModule_1 = class AppModule {
             }
             if (!userColNames.includes('utm_content')) {
                 await qr.query(`ALTER TABLE users ADD COLUMN utm_content VARCHAR(100);`);
+            }
+            if (!userColNames.includes('business_type')) {
+                await qr.query(`ALTER TABLE users ADD COLUMN business_type VARCHAR;`);
+            }
+            if (!userColNames.includes('owner_names')) {
+                await qr.query(`ALTER TABLE users ADD COLUMN owner_names TEXT;`);
+            }
+            if (!userColNames.includes('personal_guaranty_status')) {
+                await qr.query(`ALTER TABLE users ADD COLUMN personal_guaranty_status VARCHAR DEFAULT 'NOT_REQUIRED';`);
             }
             await qr.query(`
         CREATE TABLE IF NOT EXISTS check_payments (
@@ -354,6 +364,30 @@ let AppModule = AppModule_1 = class AppModule {
             await qr.query(`CREATE INDEX IF NOT EXISTS idx_delivery_incidents_order_id ON delivery_incidents(order_id);`);
             await qr.query(`CREATE INDEX IF NOT EXISTS idx_delivery_incidents_user_id ON delivery_incidents(user_id);`);
             await qr.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_delivery_incidents_voucher_code ON delivery_incidents(voucher_code);`);
+            await qr.query(`
+        CREATE TABLE IF NOT EXISTS legal_agreements (
+          id VARCHAR PRIMARY KEY NOT NULL,
+          user_id VARCHAR NOT NULL,
+          agreement_type VARCHAR NOT NULL,
+          terms_version VARCHAR NOT NULL,
+          signer_name VARCHAR NOT NULL,
+          signer_title VARCHAR,
+          signer_phone VARCHAR,
+          signer_email VARCHAR,
+          guarantor_home_address TEXT,
+          business_type VARCHAR,
+          owner_names TEXT,
+          signature_text VARCHAR NOT NULL,
+          consents_json TEXT,
+          full_legal_text TEXT,
+          ip_address VARCHAR,
+          user_agent TEXT,
+          signed_at DATETIME DEFAULT (datetime('now')),
+          created_at DATETIME DEFAULT (datetime('now'))
+        );
+      `);
+            await qr.query(`CREATE INDEX IF NOT EXISTS idx_legal_agreements_user_id ON legal_agreements(user_id);`);
+            await qr.query(`CREATE INDEX IF NOT EXISTS idx_legal_agreements_type ON legal_agreements(agreement_type);`);
             await qr.release();
             this.logger.log('Schema verification completed successfully.');
         }
@@ -369,7 +403,7 @@ exports.AppModule = AppModule = AppModule_1 = __decorate([
             typeorm_1.TypeOrmModule.forRoot({
                 type: 'sqlite',
                 database: config_1.DATABASE_PATH,
-                entities: [product_entity_1.Product, category_entity_1.Category, user_entity_1.User, profile_entity_1.Profile, address_entity_1.Address, address_geocache_entity_1.AddressGeocache, order_entity_1.Order, order_item_entity_1.OrderItem, product_discount_entity_1.ProductDiscount, system_config_entity_1.SystemConfig, delivery_zone_entity_1.DeliveryZone, check_payment_entity_1.CheckPayment, feedback_entity_1.Feedback, banner_entity_1.Banner, admin_audit_log_entity_1.AdminAuditLog, delivery_incident_entity_1.DeliveryIncident],
+                entities: [product_entity_1.Product, category_entity_1.Category, user_entity_1.User, profile_entity_1.Profile, address_entity_1.Address, address_geocache_entity_1.AddressGeocache, order_entity_1.Order, order_item_entity_1.OrderItem, product_discount_entity_1.ProductDiscount, system_config_entity_1.SystemConfig, delivery_zone_entity_1.DeliveryZone, check_payment_entity_1.CheckPayment, feedback_entity_1.Feedback, banner_entity_1.Banner, admin_audit_log_entity_1.AdminAuditLog, delivery_incident_entity_1.DeliveryIncident, legal_agreement_entity_1.LegalAgreement],
                 synchronize: config_1.NODE_ENV !== 'production',
                 logging: false,
             }),

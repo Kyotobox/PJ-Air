@@ -668,6 +668,9 @@ let OrdersService = class OrdersService {
             rest.check_photo;
         const appliedCheckImageUrl = rawCheckImage ? String(rawCheckImage).trim() : null;
         if (isCheckPayment) {
+            if (!isManualAdmin && user?.personal_guaranty_status !== 'SIGNED') {
+                throw new common_1.BadRequestException('Para operar con pago con cheque, debe suscribir la Garantía Personal (Sección 4.9). Puede continuar su compra seleccionando tarjeta o Zelle.');
+            }
             if (!appliedCheckImageUrl && !isManualAdmin) {
                 throw new common_1.BadRequestException('Foto del cheque es obligatoria para pagos con cheque');
             }
@@ -700,6 +703,9 @@ let OrdersService = class OrdersService {
         }
         let appliedPaymentDueDate = null;
         if (appliedPaymentMethod === 'credit') {
+            if (!isManualAdmin && user?.personal_guaranty_status !== 'SIGNED') {
+                throw new common_1.BadRequestException('Para operar con crédito comercial, debe suscribir la Garantía Personal (Sección 4.9). Puede continuar su compra seleccionando tarjeta o Zelle.');
+            }
             if (this.creditService) {
                 appliedPaymentDueDate = this.creditService.calculatePaymentDueDate();
             }

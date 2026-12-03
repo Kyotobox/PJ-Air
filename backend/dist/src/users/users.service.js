@@ -143,9 +143,11 @@ let UsersService = class UsersService {
         });
     }
     async findByResetPasswordToken(token) {
-        return this.userRepository.findOne({
-            where: { reset_password_token: token },
-        });
+        return this.userRepository
+            .createQueryBuilder('user')
+            .addSelect('user.reset_password_expires')
+            .where('user.reset_password_token = :token', { token })
+            .getOne();
     }
     async clearResetPasswordToken(userId) {
         await this.userRepository.update(userId, {
@@ -189,6 +191,17 @@ let UsersService = class UsersService {
             user.zelle_enabled = Boolean(data.zelle_enabled);
         if (data.free_delivery_enabled !== undefined)
             user.free_delivery_enabled = Boolean(data.free_delivery_enabled);
+        if (data.personal_guaranty_status !== undefined) {
+            user.personal_guaranty_status = data.personal_guaranty_status;
+        }
+        else if (user.personal_guaranty_status !== 'SIGNED') {
+            if (user.account_type === 'credit' || Boolean(user.check_enabled)) {
+                user.personal_guaranty_status = 'PENDING';
+            }
+            else {
+                user.personal_guaranty_status = 'NOT_REQUIRED';
+            }
+        }
         await this.userRepository.save(user);
         return this.findOne(userId);
     }
@@ -211,6 +224,7 @@ let UsersService = class UsersService {
             ach_enabled: Boolean(user.ach_enabled),
             zelle_enabled: Boolean(user.zelle_enabled),
             free_delivery_enabled: Boolean(user.free_delivery_enabled),
+            personal_guaranty_status: user.personal_guaranty_status || 'NOT_REQUIRED',
             used_credit: Math.round(used_credit * 100) / 100,
             available_credit: Math.round(available_credit * 100) / 100,
             is_overdraft,
@@ -261,6 +275,17 @@ let UsersService = class UsersService {
         }
         if (data.account_status !== undefined) {
             user.account_status = data.account_status;
+        }
+        if (data.personal_guaranty_status !== undefined) {
+            user.personal_guaranty_status = data.personal_guaranty_status;
+        }
+        else if (user.personal_guaranty_status !== 'SIGNED') {
+            if (user.account_type === 'credit' || Boolean(user.check_enabled)) {
+                user.personal_guaranty_status = 'PENDING';
+            }
+            else {
+                user.personal_guaranty_status = 'NOT_REQUIRED';
+            }
         }
         return this.userRepository.save(user);
     }
@@ -322,6 +347,9 @@ let UsersService = class UsersService {
             'ach_enabled',
             'zelle_enabled',
             'free_delivery_enabled',
+            'business_type',
+            'owner_names',
+            'personal_guaranty_status',
         ];
         for (const field of allowedFields) {
             if (data[field] !== undefined) {
