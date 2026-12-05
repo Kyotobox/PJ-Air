@@ -10,8 +10,9 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 };
 var AppModule_1;
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AppModule = void 0;
+exports.AppModule = exports.RateLimitGuard = void 0;
 const common_1 = require("@nestjs/common");
+const core_1 = require("@nestjs/core");
 const typeorm_1 = require("@nestjs/typeorm");
 const schedule_1 = require("@nestjs/schedule");
 const typeorm_2 = require("typeorm");
@@ -53,6 +54,73 @@ const address_geocache_entity_1 = require("./addresses/address-geocache.entity")
 const admin_audit_log_entity_1 = require("./admin-actions/admin-audit-log.entity");
 const delivery_incident_entity_1 = require("./orders/entities/delivery-incident.entity");
 const legal_agreement_entity_1 = require("./auth/legal-agreement.entity");
+let RateLimitGuard = class RateLimitGuard {
+    store = new Map();
+    ttlMs;
+    defaultMax;
+    authMax;
+    resetMax;
+    constructor() {
+        this.ttlMs = Math.max(1000, Number(process.env.RATE_LIMIT_TTL_MS) || 60_000);
+        this.defaultMax = Math.max(1, Number(process.env.RATE_LIMIT_MAX) || 120);
+        this.authMax = Math.max(1, Number(process.env.RATE_LIMIT_AUTH_MAX) || 20);
+        this.resetMax = Math.max(1, Number(process.env.RATE_LIMIT_RESET_MAX) || 5);
+    }
+    canActivate(context) {
+        if (context.getType() !== 'http') {
+            return true;
+        }
+        const req = context.switchToHttp().getRequest();
+        const res = context.switchToHttp().getResponse();
+        const path = req.originalUrl || req.url || '';
+        const isResetRoute = path.includes('/auth/recover-password') || path.includes('/auth/reset-password');
+        const isAuthRoute = path.includes('/auth/');
+        const limit = isResetRoute ? this.resetMax : isAuthRoute ? this.authMax : this.defaultMax;
+        const bucket = isResetRoute ? 'reset' : isAuthRoute ? 'auth' : 'general';
+        const forwarded = req.headers?.['x-forwarded-for'];
+        const clientIp = (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : undefined) ||
+            req.ip ||
+            req.socket?.remoteAddress ||
+            'unknown';
+        const key = `${clientIp}:${bucket}`;
+        const now = Date.now();
+        if (this.store.size > 5000) {
+            for (const [k, v] of this.store.entries()) {
+                if (v.resetAt <= now) {
+                    this.store.delete(k);
+                }
+            }
+        }
+        let entry = this.store.get(key);
+        if (!entry || entry.resetAt <= now) {
+            entry = { count: 0, resetAt: now + this.ttlMs };
+            this.store.set(key, entry);
+        }
+        entry.count += 1;
+        const remaining = Math.max(0, limit - entry.count);
+        const resetSeconds = Math.ceil((entry.resetAt - now) / 1000);
+        if (typeof res?.setHeader === 'function') {
+            res.setHeader('X-RateLimit-Limit', String(limit));
+            res.setHeader('X-RateLimit-Remaining', String(remaining));
+            res.setHeader('X-RateLimit-Reset', String(Math.ceil(entry.resetAt / 1000)));
+        }
+        if (entry.count > limit) {
+            if (typeof res?.setHeader === 'function') {
+                res.setHeader('Retry-After', String(Math.max(1, resetSeconds)));
+            }
+            throw new common_1.HttpException({
+                statusCode: common_1.HttpStatus.TOO_MANY_REQUESTS,
+                message: 'Too many requests. Please try again later.',
+            }, common_1.HttpStatus.TOO_MANY_REQUESTS);
+        }
+        return true;
+    }
+};
+exports.RateLimitGuard = RateLimitGuard;
+exports.RateLimitGuard = RateLimitGuard = __decorate([
+    (0, common_1.Injectable)(),
+    __metadata("design:paramtypes", [])
+], RateLimitGuard);
 let AppModule = AppModule_1 = class AppModule {
     dataSource;
     logger = new common_1.Logger(AppModule_1.name);
@@ -411,7 +479,7 @@ exports.AppModule = AppModule = AppModule_1 = __decorate([
             products_module_1.ProductsModule,
             orders_module_1.OrdersModule,
             addresses_module_1.AddressesModule,
-            devtools_module_1.DevtoolsModule,
+            ...(config_1.NODE_ENV !== 'production' ? [devtools_module_1.DevtoolsModule] : []),
             auth_module_1.AuthModule,
             system_configs_module_1.SystemConfigsModule,
             admin_actions_module_1.AdminActionsModule,
@@ -428,7 +496,13 @@ exports.AppModule = AppModule = AppModule_1 = __decorate([
             banners_module_1.BannersModule,
         ],
         controllers: [app_controller_1.AppController],
-        providers: [app_service_1.AppService],
+        providers: [
+            app_service_1.AppService,
+            {
+                provide: core_1.APP_GUARD,
+                useClass: RateLimitGuard,
+            },
+        ],
     }),
     __metadata("design:paramtypes", [typeorm_2.DataSource])
 ], AppModule);

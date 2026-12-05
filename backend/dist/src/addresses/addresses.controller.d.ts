@@ -1,11 +1,19 @@
+import { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import { AddressesService } from './addresses.service';
 import { AddressValidationService } from './address-validation.service';
 import { FacadeVisionService } from './facade-vision.service';
+export declare const MAX_ADDRESS_IMAGE_SIZE: number;
+export declare const ALLOWED_IMAGE_EXTENSIONS: string[];
+export declare const ALLOWED_IMAGE_MIME_TYPES: string[];
+export declare function addressImageFileFilter(_req: any, file: Express.Multer.File, cb: (error: Error | null, acceptFile: boolean) => void): void;
+export declare function isValidImageMagicBytes(buffer: Buffer): boolean;
+export declare const addressImageUploadOptions: MulterOptions;
 export declare class AddressesController {
     private readonly addressesService;
     private readonly addressValidationService?;
     private readonly facadeVisionService?;
     constructor(addressesService: AddressesService, addressValidationService?: AddressValidationService | undefined, facadeVisionService?: FacadeVisionService | undefined);
+    private validateUploadedImage;
     uploadPhoto(file: Express.Multer.File): Promise<{
         url: string;
     }>;

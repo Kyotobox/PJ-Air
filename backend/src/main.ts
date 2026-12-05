@@ -3,7 +3,7 @@ import { AppModule } from './app.module';
 import { NestExpressApplication, ExpressAdapter } from '@nestjs/platform-express';
 import { resolve } from 'path';
 import { initialize, NODE_ENV, PORT, SITE_URL, UPLOAD_PATH } from './config';
-import { ValidationPipe } from '@nestjs/common';
+import { ValidationPipe, ForbiddenException } from '@nestjs/common';
 import { json, urlencoded, Request, Response, NextFunction } from 'express';
 
 try {
@@ -61,6 +61,8 @@ function securityHeadersMiddleware(req: Request, res: Response, next: NextFuncti
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.setHeader('Origin-Agent-Cluster', '?1');
   res.setHeader('X-XSS-Protection', '0');
+  res.setHeader('Content-Security-Policy', "default-src 'self'; base-uri 'self'; frame-ancestors 'self'; object-src 'none'");
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
   if (NODE_ENV === 'production') {
     res.setHeader('Strict-Transport-Security', 'max-age=15552000; includeSubDomains');
   }
@@ -69,6 +71,7 @@ function securityHeadersMiddleware(req: Request, res: Response, next: NextFuncti
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, new ExpressAdapter());
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(securityHeadersMiddleware);
 
@@ -82,15 +85,15 @@ async function bootstrap() {
       if (allowedOrigins.has(normalized)) {
         return callback(null, true);
       }
-      return callback(new Error(`CORS policy: origin '${origin}' is not allowed`), false);
+      return callback(new ForbiddenException(`CORS policy: origin '${origin}' is not allowed`), false);
     },
     credentials: true,
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'Origin', 'X-Requested-With'],
   });
   
-  app.use(json({ limit: '50mb' }));
-  app.use(urlencoded({ extended: true, limit: '50mb' }));
+  app.use(json({ limit: '10mb' }));
+  app.use(urlencoded({ extended: true, limit: '10mb' }));
 
   app.useGlobalPipes(
     new ValidationPipe({

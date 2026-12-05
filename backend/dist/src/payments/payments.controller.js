@@ -26,10 +26,20 @@ let PaymentsController = class PaymentsController {
         this.paymentsService = paymentsService;
         this.stripeService = stripeService;
     }
+    resolveAuthorizedUserId(req, requestedUserId) {
+        const authUserId = req?.user?.id;
+        if (!authUserId) {
+            throw new common_1.UnauthorizedException('Authenticated user is required');
+        }
+        if (requestedUserId && requestedUserId !== authUserId && req.user?.role !== 'admin') {
+            throw new common_1.ForbiddenException('Cannot perform payment operation for another user');
+        }
+        return req.user?.role === 'admin' && requestedUserId ? requestedUserId : authUserId;
+    }
     async createSetupIntentWholesale(body, req) {
+        const userId = this.resolveAuthorizedUserId(req, body?.userId);
         let customerId = body?.customerId;
-        const userId = body?.userId || req.user?.id;
-        if (!customerId && userId) {
+        if (!customerId) {
             const customer = await this.paymentsService.getOrCreateCustomer(userId);
             customerId = customer.id;
         }
@@ -42,13 +52,15 @@ let PaymentsController = class PaymentsController {
         });
     }
     async createIntent(body, req) {
-        let customerId = body.customerId;
-        if (!customerId && req.user?.id) {
-            const customer = await this.paymentsService.getOrCreateCustomer(req.user.id);
+        const userId = this.resolveAuthorizedUserId(req, body?.userId);
+        let customerId = body?.customerId;
+        if (!customerId) {
+            const customer = await this.paymentsService.getOrCreateCustomer(userId);
             customerId = customer.id;
         }
+        const { userId: _ignoredUserId, ...intentPayload } = body;
         return this.paymentsService.createPaymentIntent({
-            ...body,
+            ...intentPayload,
             customerId,
             customerEmail: body.customerEmail || req.user?.email,
         });
@@ -82,6 +94,7 @@ let PaymentsController = class PaymentsController {
 exports.PaymentsController = PaymentsController;
 __decorate([
     (0, common_1.Post)('create-setup-intent'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard),
     __param(0, (0, common_1.Body)()),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),
@@ -90,6 +103,7 @@ __decorate([
 ], PaymentsController.prototype, "createSetupIntentWholesale", null);
 __decorate([
     (0, common_1.Post)('create-intent'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard),
     __param(0, (0, common_1.Body)()),
     __param(1, (0, common_1.Req)()),
     __metadata("design:type", Function),

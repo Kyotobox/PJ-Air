@@ -4,6 +4,7 @@ export declare class PaymentsController {
     private readonly paymentsService;
     private readonly stripeService;
     constructor(paymentsService: PaymentsService, stripeService: StripeService);
+    private resolveAuthorizedUserId;
     createSetupIntentWholesale(body: {
         customerId?: string;
         userId?: string;
@@ -15,6 +16,7 @@ export declare class PaymentsController {
         amount: number;
         currency?: string;
         orderId?: string;
+        userId?: string;
         customerEmail?: string;
         description?: string;
         customerId?: string;

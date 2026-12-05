@@ -45,10 +45,13 @@ var __param = (this && this.__param) || function (paramIndex, decorator) {
     return function (target, key) { decorator(target, key, paramIndex); }
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.AddressesController = void 0;
+exports.AddressesController = exports.addressImageUploadOptions = exports.ALLOWED_IMAGE_MIME_TYPES = exports.ALLOWED_IMAGE_EXTENSIONS = exports.MAX_ADDRESS_IMAGE_SIZE = void 0;
+exports.addressImageFileFilter = addressImageFileFilter;
+exports.isValidImageMagicBytes = isValidImageMagicBytes;
 const common_1 = require("@nestjs/common");
 const platform_express_1 = require("@nestjs/platform-express");
 const multer_1 = require("multer");
+const crypto_1 = require("crypto");
 const path_1 = require("path");
 const fs = __importStar(require("fs"));
 const config_1 = require("../config");
@@ -57,6 +60,64 @@ const address_validation_service_1 = require("./address-validation.service");
 const facade_vision_service_1 = require("./facade-vision.service");
 const auth_guard_1 = require("../auth/auth.guard");
 const resource_ownership_guard_1 = require("../auth/resource-ownership.guard");
+exports.MAX_ADDRESS_IMAGE_SIZE = 5 * 1024 * 1024;
+exports.ALLOWED_IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif'];
+exports.ALLOWED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+function addressImageFileFilter(_req, file, cb) {
+    const ext = (0, path_1.extname)(file.originalname).toLowerCase();
+    const mime = file.mimetype;
+    if (!exports.ALLOWED_IMAGE_EXTENSIONS.includes(ext) || !exports.ALLOWED_IMAGE_MIME_TYPES.includes(mime)) {
+        return cb(new common_1.BadRequestException('Only image files (.jpg, .jpeg, .png, .webp, .gif) are allowed'), false);
+    }
+    cb(null, true);
+}
+function isValidImageMagicBytes(buffer) {
+    if (!buffer || buffer.length < 3) {
+        return false;
+    }
+    if (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+        return true;
+    }
+    if (buffer.length >= 8 &&
+        buffer[0] === 0x89 &&
+        buffer[1] === 0x50 &&
+        buffer[2] === 0x4e &&
+        buffer[3] === 0x47 &&
+        buffer[4] === 0x0d &&
+        buffer[5] === 0x0a &&
+        buffer[6] === 0x1a &&
+        buffer[7] === 0x0a) {
+        return true;
+    }
+    if (buffer.length >= 12 &&
+        buffer.toString('ascii', 0, 4) === 'RIFF' &&
+        buffer.toString('ascii', 8, 12) === 'WEBP') {
+        return true;
+    }
+    if (buffer.length >= 6 &&
+        (buffer.toString('ascii', 0, 6) === 'GIF87a' || buffer.toString('ascii', 0, 6) === 'GIF89a')) {
+        return true;
+    }
+    return false;
+}
+exports.addressImageUploadOptions = {
+    storage: (0, multer_1.diskStorage)({
+        destination: (_req, _file, cb) => {
+            const uploadPath = (0, path_1.join)((0, path_1.resolve)(config_1.UPLOAD_PATH), 'addresses');
+            if (!fs.existsSync(uploadPath)) {
+                fs.mkdirSync(uploadPath, { recursive: true });
+            }
+            cb(null, uploadPath);
+        },
+        filename: (_req, file, cb) => {
+            cb(null, `${(0, crypto_1.randomUUID)()}${(0, path_1.extname)(file.originalname).toLowerCase()}`);
+        },
+    }),
+    limits: {
+        fileSize: exports.MAX_ADDRESS_IMAGE_SIZE,
+    },
+    fileFilter: addressImageFileFilter,
+};
 let AddressesController = class AddressesController {
     addressesService;
     addressValidationService;
@@ -66,17 +127,42 @@ let AddressesController = class AddressesController {
         this.addressValidationService = addressValidationService;
         this.facadeVisionService = facadeVisionService;
     }
-    async uploadPhoto(file) {
+    validateUploadedImage(file) {
         if (!file) {
             throw new common_1.BadRequestException('No file uploaded or file type not allowed');
+        }
+        let header = null;
+        if (file.buffer && file.buffer.length > 0) {
+            header = file.buffer.subarray(0, 12);
+        }
+        else if (file.path && fs.existsSync(file.path)) {
+            const fd = fs.openSync(file.path, 'r');
+            try {
+                const buf = Buffer.alloc(12);
+                const bytesRead = fs.readSync(fd, buf, 0, 12, 0);
+                header = buf.subarray(0, bytesRead);
+            }
+            finally {
+                fs.closeSync(fd);
+            }
+        }
+        if (!header || !isValidImageMagicBytes(header)) {
+            if (file.path && fs.existsSync(file.path)) {
+                try {
+                    fs.unlinkSync(file.path);
+                }
+                catch {
+                }
+            }
+            throw new common_1.BadRequestException('Invalid image file signature (magic bytes mismatch)');
         }
         return { url: `/uploads/addresses/${file.filename}` };
     }
+    async uploadPhoto(file) {
+        return this.validateUploadedImage(file);
+    }
     async uploadFacade(file) {
-        if (!file) {
-            throw new common_1.BadRequestException('No file uploaded or file type not allowed');
-        }
-        return { url: `/uploads/addresses/${file.filename}` };
+        return this.validateUploadedImage(file);
     }
     async validateFacade(file, body) {
         if (!this.facadeVisionService) {
@@ -158,21 +244,8 @@ let AddressesController = class AddressesController {
 exports.AddressesController = AddressesController;
 __decorate([
     (0, common_1.Post)('upload-photo'),
-    (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('file', {
-        storage: (0, multer_1.diskStorage)({
-            destination: (req, file, cb) => {
-                const uploadPath = (0, path_1.join)((0, path_1.resolve)(config_1.UPLOAD_PATH), 'addresses');
-                if (!fs.existsSync(uploadPath)) {
-                    fs.mkdirSync(uploadPath, { recursive: true });
-                }
-                cb(null, uploadPath);
-            },
-            filename: (req, file, cb) => {
-                const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-                cb(null, `${uniqueSuffix}${(0, path_1.extname)(file.originalname)}`);
-            }
-        })
-    })),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard),
+    (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('file', exports.addressImageUploadOptions)),
     __param(0, (0, common_1.UploadedFile)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
@@ -180,21 +253,8 @@ __decorate([
 ], AddressesController.prototype, "uploadPhoto", null);
 __decorate([
     (0, common_1.Post)('upload-facade'),
-    (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('file', {
-        storage: (0, multer_1.diskStorage)({
-            destination: (req, file, cb) => {
-                const uploadPath = (0, path_1.join)((0, path_1.resolve)(config_1.UPLOAD_PATH), 'addresses');
-                if (!fs.existsSync(uploadPath)) {
-                    fs.mkdirSync(uploadPath, { recursive: true });
-                }
-                cb(null, uploadPath);
-            },
-            filename: (req, file, cb) => {
-                const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-                cb(null, `${uniqueSuffix}${(0, path_1.extname)(file.originalname)}`);
-            }
-        })
-    })),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard),
+    (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('file', exports.addressImageUploadOptions)),
     __param(0, (0, common_1.UploadedFile)()),
     __metadata("design:type", Function),
     __metadata("design:paramtypes", [Object]),
@@ -202,7 +262,11 @@ __decorate([
 ], AddressesController.prototype, "uploadFacade", null);
 __decorate([
     (0, common_1.Post)('validate-facade'),
-    (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('file')),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard),
+    (0, common_1.UseInterceptors)((0, platform_express_1.FileInterceptor)('file', {
+        limits: { fileSize: exports.MAX_ADDRESS_IMAGE_SIZE },
+        fileFilter: addressImageFileFilter,
+    })),
     __param(0, (0, common_1.UploadedFile)()),
     __param(1, (0, common_1.Body)()),
     __metadata("design:type", Function),

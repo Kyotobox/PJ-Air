@@ -11,19 +11,30 @@ var __metadata = (this && this.__metadata) || function (k, v) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DevtoolsController = void 0;
 const common_1 = require("@nestjs/common");
+const auth_guard_1 = require("../auth/auth.guard");
+const roles_guard_1 = require("../auth/roles.guard");
+const roles_decorator_1 = require("../auth/roles.decorator");
 const devtools_service_1 = require("./devtools.service");
 let DevtoolsController = class DevtoolsController {
     devtoolsService;
     constructor(devtoolsService) {
         this.devtoolsService = devtoolsService;
     }
+    assertNotProduction() {
+        if (process.env.NODE_ENV === 'production') {
+            throw new common_1.ForbiddenException('Devtools endpoints are disabled in production');
+        }
+    }
     async seed() {
+        this.assertNotProduction();
         return this.devtoolsService.seedProducts();
     }
     async seedAdmin() {
+        this.assertNotProduction();
         return this.devtoolsService.seedAdmin();
     }
     async seedReports() {
+        this.assertNotProduction();
         return this.devtoolsService.seedReports();
     }
 };
@@ -48,6 +59,8 @@ __decorate([
 ], DevtoolsController.prototype, "seedReports", null);
 exports.DevtoolsController = DevtoolsController = __decorate([
     (0, common_1.Controller)('devtools'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard, roles_guard_1.RolesGuard),
+    (0, roles_decorator_1.Roles)('admin'),
     __metadata("design:paramtypes", [devtools_service_1.DevtoolsService])
 ], DevtoolsController);
 //# sourceMappingURL=devtools.controller.js.map

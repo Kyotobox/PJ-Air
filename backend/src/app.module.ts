@@ -59,11 +59,13 @@ export class RateLimitGuard implements CanActivate {
   private readonly ttlMs: number;
   private readonly defaultMax: number;
   private readonly authMax: number;
+  private readonly resetMax: number;
 
   constructor() {
     this.ttlMs = Math.max(1000, Number(process.env.RATE_LIMIT_TTL_MS) || 60_000);
     this.defaultMax = Math.max(1, Number(process.env.RATE_LIMIT_MAX) || 120);
     this.authMax = Math.max(1, Number(process.env.RATE_LIMIT_AUTH_MAX) || 20);
+    this.resetMax = Math.max(1, Number(process.env.RATE_LIMIT_RESET_MAX) || 5);
   }
 
   canActivate(context: ExecutionContext): boolean {
@@ -74,8 +76,10 @@ export class RateLimitGuard implements CanActivate {
     const req = context.switchToHttp().getRequest();
     const res = context.switchToHttp().getResponse();
     const path: string = req.originalUrl || req.url || '';
+    const isResetRoute = path.includes('/auth/recover-password') || path.includes('/auth/reset-password');
     const isAuthRoute = path.includes('/auth/');
-    const limit = isAuthRoute ? this.authMax : this.defaultMax;
+    const limit = isResetRoute ? this.resetMax : isAuthRoute ? this.authMax : this.defaultMax;
+    const bucket = isResetRoute ? 'reset' : isAuthRoute ? 'auth' : 'general';
 
     const forwarded = req.headers?.['x-forwarded-for'];
     const clientIp =
@@ -84,7 +88,7 @@ export class RateLimitGuard implements CanActivate {
       req.socket?.remoteAddress ||
       'unknown';
 
-    const key = `${clientIp}:${isAuthRoute ? 'auth' : 'general'}`;
+    const key = `${clientIp}:${bucket}`;
     const now = Date.now();
 
     if (this.store.size > 5000) {
