@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
     KeyRound, Lock, Refrigerator, Building2, Eye, EyeOff, 
     Navigation, ExternalLink, Image as ImageIcon, AlertCircle 
 } from 'lucide-react';
-import { GOOGLE_MAPS_KEY } from '@/lib/config';
-import { API_URL } from '@/lib/config';
+import { GOOGLE_MAPS_KEY, API_URL } from '@/lib/config';
+import { api } from '@/lib/api';
 
 export interface DeliveryAddressData {
+    id?: string;
     address: string;
     city: string;
     state?: string;
@@ -36,6 +37,23 @@ export default function StreetViewFacadeCard({
 }: StreetViewFacadeCardProps) {
     const [showStreetView, setShowStreetView] = useState<boolean>(autoLoad);
     const [imageError, setImageError] = useState<boolean>(false);
+    const [lazyPhotosJson, setLazyPhotosJson] = useState<string | null>(null);
+
+    useEffect(() => {
+        setLazyPhotosJson(null);
+        if (!address?.id || address.delivery_photos_json !== undefined) return;
+        let cancelled = false;
+        api.get(`/addresses/${address.id}/photos`)
+            .then((res: any) => {
+                if (!cancelled && res?.delivery_photos_json) {
+                    setLazyPhotosJson(res.delivery_photos_json);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [address?.id, address?.delivery_photos_json]);
 
     if (!address) return null;
 
@@ -53,9 +71,10 @@ export default function StreetViewFacadeCard({
     const navigationUrl = `https://www.google.com/maps/dir/?api=1&origin=3304+Broadway,+Astoria,+NY+11106&destination=${encodeURIComponent(locationQuery)}`;
 
     let clientPhotos: string[] = [];
-    if (address.delivery_photos_json) {
+    const effectivePhotosJson = address.delivery_photos_json ?? lazyPhotosJson;
+    if (effectivePhotosJson) {
         try {
-            const parsed = JSON.parse(address.delivery_photos_json);
+            const parsed = JSON.parse(effectivePhotosJson);
             if (Array.isArray(parsed)) clientPhotos = parsed;
         } catch (_) {}
     }

@@ -74,11 +74,8 @@ export default function AdminDashboardPage() {
                 start.setDate(end.getDate() - 10);
                 const endStr = end.toISOString().split('T')[0] + ' 23:59:59';
                 const startStr = start.toISOString().split('T')[0] + ' 00:00:00';
-                const historyRes = await fetch(`${API_URL}/orders/reports/range?startDate=${encodeURIComponent(startStr)}&endDate=${encodeURIComponent(endStr)}`);
-                if (historyRes.ok) {
-                    const histData = await historyRes.json();
-                    setHistoryOrders(Array.isArray(histData) ? histData : []);
-                }
+                const histData = await api.get(`/orders/reports/range?startDate=${encodeURIComponent(startStr)}&endDate=${encodeURIComponent(endStr)}`).catch(() => []);
+                setHistoryOrders(Array.isArray(histData) ? histData : []);
             } catch (err) {
                 console.error('Error fetching dashboard data:', err);
             } finally {

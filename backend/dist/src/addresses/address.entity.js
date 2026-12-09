@@ -103,7 +103,7 @@ __decorate([
     __metadata("design:type", Boolean)
 ], Address.prototype, "fridge_access_required", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ nullable: true }),
+    (0, typeorm_1.Column)({ nullable: true, select: false }),
     __metadata("design:type", String)
 ], Address.prototype, "delivery_photos_json", void 0);
 __decorate([

@@ -54,7 +54,7 @@ export class Address {
   @Column({ default: false })
   fridge_access_required: boolean;
 
-  @Column({ nullable: true })
+  @Column({ nullable: true, select: false })
   delivery_photos_json: string;
 
   @ManyToOne(() => User, (user) => user.addresses)

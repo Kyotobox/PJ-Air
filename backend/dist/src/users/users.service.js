@@ -29,12 +29,16 @@ let UsersService = class UsersService {
         this.productDiscountRepository = productDiscountRepository;
     }
     async findAll() {
-        return this.userRepository.find({ relations: ['profile', 'addresses', 'orders'] });
+        return this.userRepository.find({
+            relations: ['profile', 'addresses', 'orders'],
+            relationLoadStrategy: 'query',
+        });
     }
     async findOne(id) {
         const user = await this.userRepository.findOne({
             where: { id },
-            relations: ['profile', 'addresses', 'orders', 'orders.items', 'orders.items.product', 'productDiscounts', 'productDiscounts.product']
+            relations: ['profile', 'addresses', 'orders', 'orders.items', 'orders.items.product', 'productDiscounts', 'productDiscounts.product'],
+            relationLoadStrategy: 'query',
         });
         if (!user)
             throw new common_1.NotFoundException('User not found');

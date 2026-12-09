@@ -44,6 +44,10 @@ export declare class AddressesController {
     }>;
     create(body: any, req: any): Promise<import("./address.entity").Address[]>;
     findByUser(userId: string, req: any): Promise<import("./address.entity").Address[]>;
+    findPhotos(id: string, req: any): Promise<{
+        id: string;
+        delivery_photos_json: string | null;
+    }>;
     update(id: string, body: any, req: any): Promise<import("./address.entity").Address>;
     delete(id: string, req: any): Promise<import("./address.entity").Address>;
 }

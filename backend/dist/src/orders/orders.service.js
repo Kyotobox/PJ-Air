@@ -423,6 +423,7 @@ let OrdersService = class OrdersService {
         if (!hasSearch && !hasStatus && !hasLimit && !hasPagination) {
             return this.orderRepository.find({
                 relations: ['items', 'items.product', 'user', 'user.profile', 'delivery_user', 'delivery_user.profile', 'address'],
+                relationLoadStrategy: 'query',
                 order: { created_at: 'DESC' },
             });
         }
@@ -488,7 +489,8 @@ let OrdersService = class OrdersService {
     async findOne(id) {
         const order = await this.orderRepository.findOne({
             where: { id },
-            relations: ['items', 'items.product', 'user', 'user.profile', 'delivery_user', 'delivery_user.profile', 'address']
+            relations: ['items', 'items.product', 'user', 'user.profile', 'delivery_user', 'delivery_user.profile', 'address'],
+            relationLoadStrategy: 'query',
         });
         if (!order)
             throw new common_1.NotFoundException('Order not found');

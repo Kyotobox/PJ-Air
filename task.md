@@ -1,8 +1,8 @@
-# SPRINT S107 - Hardening Residual del Consejo (CSP, Throttle Reset, Trust Proxy, npm audit y noindex Testing)
-**Objetivo**: Aplicar las mejoras residuales recomendadas por el Consejo Federado (R-01, R-02, R-03, R-07, R-09, R-10, R-12) y desplegar en testing y producción.
-**Fecha**: 2026-12-04
+# SPRINT S107 - Sprint Activo
+**Objetivo**: Sin objetivo especificado
+**Fecha**: 2026-12-09
 
-- [x] **TASK-107-01** [SECURITY] Configurar trust proxy, CSP API, Permissions-Policy y límite JSON 10MB en main.ts
-- [x] **TASK-107-02** [SECURITY] Aplicar throttle estricto (5 req/min) en recover-password/reset-password en RateLimitGuard con test unitario Sad Path
-- [x] **TASK-107-03** [AUDIT] Ejecutar npm audit en backend y frontend para inventario de dependencias
-- [x] **TASK-107-04** [DEPLOY] Configurar X-Robots-Tag noindex en Nginx testing, respaldar SQLite, desplegar y verificar en vivo
+- [x] **TASK-107-01** [TASK] Auditar y remediar producto cartesiano en UsersService.findAll() y eager:true en Product.category
+- [x] **TASK-107-02** [TASK] Optimizar OrdersService.findAll() y findInRange() con relationLoadStrategy: 'query', proyecciones y paginación por defecto
+- [x] **TASK-107-03** [TASK] Migrar consumidores pesados en Frontend (/admin, /checkout, /produccion, /delivery) a endpoints ligeros/paginados
+- [x] **TASK-107-04** [TASK] Certificar reducción de payload/RSS en testing, desplegar en producción y limpiar 1.23 GB residuales en VPS

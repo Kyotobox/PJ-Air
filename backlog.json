@@ -1,8 +1,8 @@
 {
   "project": "pj-air",
   "version": "5.7.5",
-  "kernel_version": "5.7.6",
-  "status": "IN_PROGRESS",
+  "kernel_version": "5.7.7",
+  "status": "COMPLETED",
   "current_sprint": "S107",
   "current_task": "TASK-107-04",
   "technical_debt": [
@@ -263,12 +263,12 @@
       ]
     },
     {
-      "id": "S106",
-      "title": "Sprint S106: Cierre de Auditoría de Seguridad (JWT_SECRET, NODE_ENV, CORS 403, HSTS y Despliegue)",
+      "id": "S105",
+      "title": "Sprint S105: Cierre de Auditoría de Seguridad (JWT_SECRET, NODE_ENV, CORS 403, HSTS y Despliegue)",
       "status": "COMPLETED",
       "tasks": [
         {
-          "id": "TASK-106-01",
+          "id": "TASK-105-01",
           "title": "Corregir respuesta CORS rechazada en main.ts a HTTP 403 Forbidden y validar compatibilidad de RegisterForm",
           "status": "DONE",
           "type": "BACKEND/SECURITY",
@@ -277,7 +277,7 @@
           ]
         },
         {
-          "id": "TASK-106-02",
+          "id": "TASK-105-02",
           "title": "Rotar JWT_SECRET independiente y fijar NODE_ENV=production en PM2 de producción y testing",
           "status": "DONE",
           "type": "OPS/SECURITY",
@@ -286,14 +286,14 @@
           ]
         },
         {
-          "id": "TASK-106-03",
+          "id": "TASK-105-03",
           "title": "Configurar cabecera Strict-Transport-Security (HSTS) en Nginx del VPS",
           "status": "DONE",
           "type": "OPS/SECURITY",
           "predicted_files": []
         },
         {
-          "id": "TASK-106-04",
+          "id": "TASK-105-04",
           "title": "Respaldo SQLite, despliegue en testing y producción y auditoría final en vivo",
           "status": "DONE",
           "type": "OPS/DEPLOY",
@@ -302,12 +302,12 @@
       ]
     },
     {
-      "id": "S107",
-      "title": "Sprint S107: Hardening Residual del Consejo (CSP, Throttle Reset, Trust Proxy, npm audit y noindex Testing)",
+      "id": "S106",
+      "title": "Sprint S106: Hardening Residual del Consejo (CSP, Throttle Reset, Trust Proxy, npm audit y noindex Testing)",
       "status": "COMPLETED",
       "tasks": [
         {
-          "id": "TASK-107-01",
+          "id": "TASK-106-01",
           "title": "Configurar trust proxy, CSP API, Permissions-Policy y límite JSON 10MB en main.ts",
           "status": "DONE",
           "type": "BACKEND/SECURITY",
@@ -316,7 +316,7 @@
           ]
         },
         {
-          "id": "TASK-107-02",
+          "id": "TASK-106-02",
           "title": "Aplicar throttle estricto (5 req/min) en recover-password/reset-password en RateLimitGuard con test unitario Sad Path",
           "status": "DONE",
           "type": "BACKEND/SECURITY",
@@ -326,18 +326,78 @@
           ]
         },
         {
-          "id": "TASK-107-03",
+          "id": "TASK-106-03",
           "title": "Ejecutar npm audit en backend y frontend para inventario de dependencias",
           "status": "DONE",
           "type": "AUDIT/DEPS",
           "predicted_files": []
         },
         {
-          "id": "TASK-107-04",
+          "id": "TASK-106-04",
           "title": "Configurar X-Robots-Tag noindex en Nginx testing, respaldar SQLite, desplegar y verificar en vivo",
           "status": "DONE",
           "type": "OPS/DEPLOY",
           "predicted_files": []
+        }
+      ]
+    },
+    {
+      "id": "S107",
+      "title": "Sprint S107: Auditoría Profunda y Remediación de Memoria OOM (TypeORM/Payload) e Higiene de Disco",
+      "status": "COMPLETED",
+      "tasks": [
+        {
+          "id": "TASK-107-01",
+          "title": "Auditar y remediar producto cartesiano en UsersService.findAll() y eager:true en Product.category",
+          "status": "DONE",
+          "type": "BACKEND/PERFORMANCE",
+          "predicted_files": [
+            "backend/src/users/users.service.ts",
+            "backend/src/users/users.controller.ts",
+            "backend/src/products/product.entity.ts"
+          ],
+          "detail_doc": "Eliminar la carga masiva de relations: ['profile', 'addresses', 'orders'] en UsersService.findAll() (que genera 12.6 MB de JSON por carga de /admin), exponiendo proyecciones ligeras o conteos SQL sin hidratar todas las órdenes por usuario. Evaluar eager: true en Product.category y cubrir con pruebas unitarias Happy y Sad Path.",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-107-02",
+          "title": "Optimizar OrdersService.findAll() y findInRange() con relationLoadStrategy: 'query', proyecciones y paginación por defecto",
+          "status": "DONE",
+          "type": "BACKEND/PERFORMANCE",
+          "predicted_files": [
+            "backend/src/orders/orders.service.ts",
+            "backend/src/orders/orders.controller.ts",
+            "backend/src/orders/orders.service.spec.ts"
+          ],
+          "detail_doc": "Evitar que GET /api/orders hidrate 31.6 MB de JSON en heap (354 órdenes x 4,982 order_items + product + category + user). Aplicar relationLoadStrategy: 'query' o consultas desacopladas, proyecciones select en listados y soporte de resumen/paginación sin romper búsqueda transversal ni reportes.",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-107-03",
+          "title": "Migrar consumidores pesados en Frontend (/admin, /checkout, /produccion, /delivery) a endpoints ligeros/paginados",
+          "status": "DONE",
+          "type": "FRONTEND/PERFORMANCE",
+          "predicted_files": [
+            "frontend/app/admin/page.tsx",
+            "frontend/app/admin/orders/page.tsx",
+            "frontend/app/admin/clients/page.tsx",
+            "frontend/app/checkout/page.tsx",
+            "frontend/app/produccion/page.tsx",
+            "frontend/app/delivery/page.tsx"
+          ],
+          "detail_doc": "Reemplazar llamadas sin filtro a api.get('/orders') y api.get('/users') en admin/page.tsx, checkout/page.tsx, produccion/page.tsx, delivery/page.tsx y vistas admin por endpoints ligeros o paginados. Corregir también el fetch sin cabecera Authorization a /orders/reports/range en admin/page.tsx.",
+          "veracity_hash": null
+        },
+        {
+          "id": "TASK-107-04",
+          "title": "Certificar reducción de payload/RSS en testing, desplegar en producción y limpiar 1.23 GB residuales en VPS",
+          "status": "DONE",
+          "type": "OPS/SRE",
+          "predicted_files": [
+            "deploy-testing.sh"
+          ],
+          "detail_doc": "Desplegar en testing.jhoanes.com, verificar Content-Length de /api/orders y /api/users y consumo RSS estable bajo carga. Respaldar database.sqlite, desplegar en app.jhoanes.com, eliminar deploy_update.zip (507 MB), frontend-deploy.zip (486 MB) y corrupt_backup_20261125_140926 (238 MB) en /var/www/pj-air, y rotar logs de PM2.",
+          "veracity_hash": null
         }
       ]
     }
@@ -346,41 +406,53 @@
   "archive_file": "vault/runtime/backlog_archive.json",
   "active_sprint": {
     "id": "S107",
-    "title": "Sprint S107: Hardening Residual del Consejo (CSP, Throttle Reset, Trust Proxy, npm audit y noindex Testing)",
+    "title": "Sprint S107: Auditoría Profunda y Remediación de Memoria OOM (TypeORM/Payload) e Higiene de Disco",
     "status": "COMPLETED",
     "tasks": [
       {
         "id": "TASK-107-01",
-        "title": "Configurar trust proxy, CSP API, Permissions-Policy y límite JSON 10MB en main.ts",
-        "status": "DONE",
-        "type": "BACKEND/SECURITY",
+        "title": "Auditar y remediar producto cartesiano en UsersService.findAll() y eager:true en Product.category",
+        "status": "TODO",
+        "type": "BACKEND/PERFORMANCE",
         "predicted_files": [
-          "backend/src/main.ts"
+          "backend/src/users/users.service.ts",
+          "backend/src/users/users.controller.ts",
+          "backend/src/products/product.entity.ts"
         ]
       },
       {
         "id": "TASK-107-02",
-        "title": "Aplicar throttle estricto (5 req/min) en recover-password/reset-password en RateLimitGuard con test unitario Sad Path",
-        "status": "DONE",
-        "type": "BACKEND/SECURITY",
+        "title": "Optimizar OrdersService.findAll() y findInRange() con relationLoadStrategy: 'query', proyecciones y paginación por defecto",
+        "status": "TODO",
+        "type": "BACKEND/PERFORMANCE",
         "predicted_files": [
-          "backend/src/app.module.ts",
-          "backend/src/app.module.spec.ts"
+          "backend/src/orders/orders.service.ts",
+          "backend/src/orders/orders.controller.ts",
+          "backend/src/orders/orders.service.spec.ts"
         ]
       },
       {
         "id": "TASK-107-03",
-        "title": "Ejecutar npm audit en backend y frontend para inventario de dependencias",
-        "status": "DONE",
-        "type": "AUDIT/DEPS",
-        "predicted_files": []
+        "title": "Migrar consumidores pesados en Frontend (/admin, /checkout, /produccion, /delivery) a endpoints ligeros/paginados",
+        "status": "TODO",
+        "type": "FRONTEND/PERFORMANCE",
+        "predicted_files": [
+          "frontend/app/admin/page.tsx",
+          "frontend/app/admin/orders/page.tsx",
+          "frontend/app/admin/clients/page.tsx",
+          "frontend/app/checkout/page.tsx",
+          "frontend/app/produccion/page.tsx",
+          "frontend/app/delivery/page.tsx"
+        ]
       },
       {
         "id": "TASK-107-04",
-        "title": "Configurar X-Robots-Tag noindex en Nginx testing, respaldar SQLite, desplegar y verificar en vivo",
-        "status": "DONE",
-        "type": "OPS/DEPLOY",
-        "predicted_files": []
+        "title": "Certificar reducción de payload/RSS en testing, desplegar en producción y limpiar 1.23 GB residuales en VPS",
+        "status": "TODO",
+        "type": "OPS/SRE",
+        "predicted_files": [
+          "deploy-testing.sh"
+        ]
       }
     ]
   }

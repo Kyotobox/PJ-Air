@@ -3260,6 +3260,7 @@ describe('OrdersService', () => {
             'delivery_user.profile',
             'address',
           ],
+          relationLoadStrategy: 'query',
           order: { created_at: 'DESC' },
         });
       });

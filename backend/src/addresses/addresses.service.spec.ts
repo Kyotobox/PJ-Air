@@ -3,6 +3,7 @@ import { AddressesService } from './addresses.service';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Address } from './address.entity';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
+import { getMetadataArgsStorage } from 'typeorm';
 
 describe('AddressesService', () => {
   let service: AddressesService;
@@ -228,6 +229,34 @@ describe('AddressesService', () => {
           address: 'xyz987invalidstreet',
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('Sprint S107: Lazy loading of delivery_photos_json (OOM Guard)', () => {
+    it('should mark delivery_photos_json with select: false in TypeORM metadata (Happy Path)', () => {
+      const col = getMetadataArgsStorage().columns.find(
+        (c) => c.target === Address && c.propertyName === 'delivery_photos_json',
+      );
+      expect(col).toBeDefined();
+      expect(col?.options?.select).toBe(false);
+    });
+
+    it('findPhotos should return delivery_photos_json for an existing address (Happy Path)', async () => {
+      mockAddressRepository.findOne.mockResolvedValue({
+        id: 'addr-photos-1',
+        user_id: 'user-photos-1',
+        delivery_photos_json: JSON.stringify(['/uploads/addresses/facade.jpg']),
+      });
+
+      const res = await service.findPhotos('addr-photos-1');
+      expect(res.id).toBe('addr-photos-1');
+      expect(res.user_id).toBe('user-photos-1');
+      expect(res.delivery_photos_json).toBe(JSON.stringify(['/uploads/addresses/facade.jpg']));
+    });
+
+    it('findPhotos should throw NotFoundException when address does not exist (Sad Path)', async () => {
+      mockAddressRepository.findOne.mockResolvedValue(null);
+      await expect(service.findPhotos('non-existent-address-id')).rejects.toThrow(NotFoundException);
     });
   });
 });

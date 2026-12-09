@@ -504,6 +504,7 @@ export class OrdersService {
     if (!hasSearch && !hasStatus && !hasLimit && !hasPagination) {
       return this.orderRepository.find({ 
         relations: ['items', 'items.product', 'user', 'user.profile', 'delivery_user', 'delivery_user.profile', 'address'],
+        relationLoadStrategy: 'query',
         order: { created_at: 'DESC' },
       });
     }
@@ -584,7 +585,8 @@ export class OrdersService {
   async findOne(id: string): Promise<Order> {
     const order = await this.orderRepository.findOne({ 
       where: { id },
-      relations: ['items', 'items.product', 'user', 'user.profile', 'delivery_user', 'delivery_user.profile', 'address']
+      relations: ['items', 'items.product', 'user', 'user.profile', 'delivery_user', 'delivery_user.profile', 'address'],
+      relationLoadStrategy: 'query',
     });
     if (!order) throw new NotFoundException('Order not found');
     return order;

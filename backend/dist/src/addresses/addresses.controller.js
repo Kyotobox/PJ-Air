@@ -225,6 +225,17 @@ let AddressesController = class AddressesController {
         }
         return this.addressesService.findByUser(userId);
     }
+    async findPhotos(id, req) {
+        const photoRecord = await this.addressesService.findPhotos(id);
+        const allowedStaff = ['admin', 'delivery', 'auditor'].includes(req.user?.role);
+        if (!allowedStaff && photoRecord.user_id !== req.user?.id) {
+            throw new common_1.ForbiddenException('Cannot access other user address photos');
+        }
+        return {
+            id: photoRecord.id,
+            delivery_photos_json: photoRecord.delivery_photos_json,
+        };
+    }
     async update(id, body, req) {
         const address = await this.addressesService.findOne(id);
         if (req.user?.role !== 'admin' && address.user_id !== req.user.id) {
@@ -298,6 +309,15 @@ __decorate([
     __metadata("design:paramtypes", [String, Object]),
     __metadata("design:returntype", Promise)
 ], AddressesController.prototype, "findByUser", null);
+__decorate([
+    (0, common_1.Get)(':id/photos'),
+    (0, common_1.UseGuards)(auth_guard_1.AuthGuard),
+    __param(0, (0, common_1.Param)('id')),
+    __param(1, (0, common_1.Req)()),
+    __metadata("design:type", Function),
+    __metadata("design:paramtypes", [String, Object]),
+    __metadata("design:returntype", Promise)
+], AddressesController.prototype, "findPhotos", null);
 __decorate([
     (0, common_1.Patch)(':id'),
     (0, common_1.UseGuards)(auth_guard_1.AuthGuard),

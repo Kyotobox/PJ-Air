@@ -17,13 +17,17 @@ export class UsersService {
   ) {}
 
   async findAll(): Promise<User[]> {
-    return this.userRepository.find({ relations: ['profile', 'addresses', 'orders'] });
+    return this.userRepository.find({
+      relations: ['profile', 'addresses', 'orders'],
+      relationLoadStrategy: 'query',
+    });
   }
 
   async findOne(id: string): Promise<User> {
     const user = await this.userRepository.findOne({ 
       where: { id },
-      relations: ['profile', 'addresses', 'orders', 'orders.items', 'orders.items.product', 'productDiscounts', 'productDiscounts.product'] 
+      relations: ['profile', 'addresses', 'orders', 'orders.items', 'orders.items.product', 'productDiscounts', 'productDiscounts.product'],
+      relationLoadStrategy: 'query',
     });
     if (!user) throw new NotFoundException('User not found');
     return user;

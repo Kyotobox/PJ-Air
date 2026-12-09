@@ -29,9 +29,38 @@ let AddressesService = class AddressesService {
         return this.addressRepository.find();
     }
     async findByUser(userId) {
+        if (typeof this.addressRepository.createQueryBuilder === 'function') {
+            return this.addressRepository
+                .createQueryBuilder('address')
+                .addSelect('address.delivery_photos_json')
+                .where('address.user_id = :userId', { userId })
+                .andWhere('address.is_temporary = :isTemporary', { isTemporary: false })
+                .getMany();
+        }
         return this.addressRepository.find({
             where: { user_id: userId, is_temporary: false },
         });
+    }
+    async findPhotos(id) {
+        let address = null;
+        if (typeof this.addressRepository.createQueryBuilder === 'function') {
+            address = await this.addressRepository
+                .createQueryBuilder('address')
+                .select(['address.id', 'address.user_id'])
+                .addSelect('address.delivery_photos_json')
+                .where('address.id = :id', { id })
+                .getOne();
+        }
+        else {
+            address = await this.addressRepository.findOne({ where: { id } });
+        }
+        if (!address)
+            throw new common_1.NotFoundException('Address not found');
+        return {
+            id: address.id,
+            user_id: address.user_id,
+            delivery_photos_json: address.delivery_photos_json ?? null,
+        };
     }
     async findOne(id) {
         const address = await this.addressRepository.findOne({ where: { id } });

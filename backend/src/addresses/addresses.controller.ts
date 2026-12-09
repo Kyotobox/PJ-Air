@@ -241,6 +241,20 @@ export class AddressesController {
     return this.addressesService.findByUser(userId);
   }
 
+  @Get(':id/photos')
+  @UseGuards(AuthGuard)
+  async findPhotos(@Param('id') id: string, @Req() req: any) {
+    const photoRecord = await this.addressesService.findPhotos(id);
+    const allowedStaff = ['admin', 'delivery', 'auditor'].includes(req.user?.role);
+    if (!allowedStaff && photoRecord.user_id !== req.user?.id) {
+      throw new ForbiddenException('Cannot access other user address photos');
+    }
+    return {
+      id: photoRecord.id,
+      delivery_photos_json: photoRecord.delivery_photos_json,
+    };
+  }
+
   @Patch(':id')
   @UseGuards(AuthGuard)
   async update(@Param('id') id: string, @Body() body: any, @Req() req: any) {
