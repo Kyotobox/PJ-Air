@@ -166,5 +166,21 @@
     "agentId": "Antigravity",
     "timestamp": "2026-12-03T10:23:26.789273",
     "signature": null
+  },
+  {
+    "id": "ORCH-1796320071224",
+    "command": "upgrade",
+    "args": [],
+    "agentId": "Antigravity",
+    "timestamp": "2026-12-03T17:47:51.224774",
+    "signature": null
+  },
+  {
+    "id": "ORCH-1796565912179",
+    "command": "upgrade",
+    "args": [],
+    "agentId": "Antigravity",
+    "timestamp": "2026-12-06T14:05:12.179639",
+    "signature": null
   }
 ]
