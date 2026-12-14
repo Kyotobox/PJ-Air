@@ -1,6 +1,6 @@
 # SPRINT S107 - Sprint Activo
 **Objetivo**: Sin objetivo especificado
-**Fecha**: 2026-12-09
+**Fecha**: 2026-12-14
 
 - [x] **TASK-107-01** [TASK] Auditar y remediar producto cartesiano en UsersService.findAll() y eager:true en Product.category
 - [x] **TASK-107-02** [TASK] Optimizar OrdersService.findAll() y findInRange() con relationLoadStrategy: 'query', proyecciones y paginación por defecto

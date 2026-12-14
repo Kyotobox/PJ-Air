@@ -24,6 +24,7 @@ import { TaxModule } from './tax/tax.module';
 import { LogisticsModule } from './logistics/logistics.module';
 import { FeedbackModule } from './feedback/feedback.module';
 import { BannersModule } from './banners/banners.module';
+import { XeroModule } from './integrations/xero/xero.module';
 
 // Entities
 import { Product } from './products/product.entity';
@@ -160,6 +161,7 @@ export class RateLimitGuard implements CanActivate {
     LogisticsModule,
     FeedbackModule,
     BannersModule,
+    XeroModule,
   ],
   controllers: [AppController],
   providers: [

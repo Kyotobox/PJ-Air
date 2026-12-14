@@ -37,6 +37,7 @@ const tax_module_1 = require("./tax/tax.module");
 const logistics_module_1 = require("./logistics/logistics.module");
 const feedback_module_1 = require("./feedback/feedback.module");
 const banners_module_1 = require("./banners/banners.module");
+const xero_module_1 = require("./integrations/xero/xero.module");
 const product_entity_1 = require("./products/product.entity");
 const category_entity_1 = require("./products/category.entity");
 const user_entity_1 = require("./users/user.entity");
@@ -494,6 +495,7 @@ exports.AppModule = AppModule = AppModule_1 = __decorate([
             logistics_module_1.LogisticsModule,
             feedback_module_1.FeedbackModule,
             banners_module_1.BannersModule,
+            xero_module_1.XeroModule,
         ],
         controllers: [app_controller_1.AppController],
         providers: [

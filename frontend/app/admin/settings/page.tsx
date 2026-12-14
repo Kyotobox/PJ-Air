@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useLanguage, type Locale } from '@/context/LanguageContext';
 import { api } from '@/lib/api';
+import XeroIntegrationCard from '@/components/admin/XeroIntegrationCard';
 
 export default function AdminSettingsPage() {
     const { t, setDefaultLocale, defaultLocale } = useLanguage();
@@ -451,6 +452,8 @@ export default function AdminSettingsPage() {
                             </button>
                         </div>
                     </section>
+
+                    <XeroIntegrationCard />
                 </div>
             </main>
 
