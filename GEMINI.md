@@ -1,3 +1,8 @@
+---
+doctrine_version: '5.7.8'
+doctrine_inherits: 'sha256:76919c260f1e2977840242e9b0a5f66aac5a13171035330c89c7882f94ebd5cc'
+---
+
 # GEMINI.md — Unknown (5.7.5)
 
 > **ADN Físico**: El mapa completo de archivos de código fuente del proyecto se encuentra en [`vault/runtime/CODE_MAP.md`](vault/runtime/CODE_MAP.md). Consultarlo ante dudas de ruta o responsabilidad de módulo.
